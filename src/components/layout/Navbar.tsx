@@ -6,6 +6,7 @@ import { Trello, Search, Bell, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { UserMenu } from './UserMenu'
+import { NavbarSearch } from './NavbarSearch'
 import { CreateBoardDialog } from '@/components/board/CreateBoardDialog'
 import {
     Tooltip,
@@ -51,13 +52,7 @@ export function Navbar() {
 
                 {/* Center section - Search */}
                 <div className="flex-1 max-w-md mx-4 hidden md:block">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
-                        <Input
-                            placeholder="Search boards, cards..."
-                            className="w-full pl-10 bg-slate-800 border-slate-600 text-white placeholder:text-slate-400 focus:bg-slate-700 focus:border-blue-500"
-                        />
-                    </div>
+                    <NavbarSearch />
                 </div>
 
                 {/* Right section */}

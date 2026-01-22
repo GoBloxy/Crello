@@ -9,9 +9,10 @@ import { toast } from 'sonner'
 
 interface AddCardButtonProps {
     listId: string
+    onAdd?: (card: any) => void
 }
 
-export function AddCardButton({ listId }: AddCardButtonProps) {
+export function AddCardButton({ listId, onAdd }: AddCardButtonProps) {
     const [isAdding, setIsAdding] = useState(false)
     const [title, setTitle] = useState('')
     const [loading, setLoading] = useState(false)
@@ -25,7 +26,7 @@ export function AddCardButton({ listId }: AddCardButtonProps) {
 
     const handleSubmit = async (e?: React.FormEvent) => {
         e?.preventDefault()
-        if (!title.trim()) return
+        if (!title.trim() || loading) return
 
         setLoading(true)
         const result = await createCard(listId, title.trim())
@@ -35,6 +36,10 @@ export function AddCardButton({ listId }: AddCardButtonProps) {
             toast.error(result.error)
         } else {
             setTitle('')
+            toast.success('Card created')
+            if (result.data) {
+                onAdd?.(result.data)
+            }
             // Keep form open for adding more cards
             textareaRef.current?.focus()
         }
@@ -77,7 +82,7 @@ export function AddCardButton({ listId }: AddCardButtonProps) {
                 />
                 <div className="flex items-center gap-2">
                     <Button type="submit" size="sm" disabled={loading || !title.trim()}>
-                        Add card
+                        {loading ? 'Adding...' : 'Add card'}
                     </Button>
                     <Button
                         type="button"

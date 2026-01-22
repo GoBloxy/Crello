@@ -3,7 +3,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { GripVertical, MoreHorizontal, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,9 +26,10 @@ interface ListProps {
     boardLabels: Label[]
     boardMembers: any[]
     isOverlay?: boolean
+    onRefresh?: () => void
 }
 
-export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) {
+export function List({ list, boardLabels, boardMembers, isOverlay, onRefresh }: ListProps) {
     const [isEditing, setIsEditing] = useState(false)
     const [title, setTitle] = useState(list.title)
 
@@ -58,6 +59,8 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
             if (result?.error) {
                 toast.error(result.error)
                 setTitle(list.title)
+            } else {
+                onRefresh?.()
             }
         } else {
             setTitle(list.title)
@@ -70,6 +73,8 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
             const result = await deleteList(list.id)
             if (result?.error) {
                 toast.error(result.error)
+            } else {
+                onRefresh?.()
             }
         }
     }
@@ -80,19 +85,32 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
             toast.error(result.error)
         } else {
             toast.success('List copied')
+            onRefresh?.()
         }
     }
 
-    const cards = list.cards?.filter((c) => !c.archived) || []
+    const [localCards, setLocalCards] = useState(list.cards || [])
+
+    // Sync with props
+    useEffect(() => {
+        setLocalCards(list.cards || [])
+    }, [list.cards])
+
+    const handleCardAdd = (newCard: any) => {
+        setLocalCards(prev => [...prev, newCard])
+        onRefresh?.()
+    }
+
+    const cards = localCards.filter((c) => !c.archived) || []
 
     return (
         <div
             ref={setNodeRef}
             style={style}
             className={cn(
-                'w-72 shrink-0 bg-slate-100 dark:bg-slate-800 rounded-xl shadow-sm',
-                isDragging && 'opacity-50',
-                isOverlay && 'shadow-xl'
+                'w-72 shrink-0 bg-slate-100/90 dark:bg-slate-900/90 backdrop-blur-sm rounded-xl border border-white/10 dark:border-white/5 flex flex-col max-h-full shadow-lg',
+                isDragging && 'opacity-20',
+                isOverlay && 'shadow-2xl'
             )}
         >
             {/* List Header */}
@@ -100,7 +118,7 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
                 <button
                     {...attributes}
                     {...listeners}
-                    className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                    className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-blue-500 transition-colors"
                 >
                     <GripVertical className="h-4 w-4" />
                 </button>
@@ -123,7 +141,7 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
                 ) : (
                     <h3
                         onClick={() => setIsEditing(true)}
-                        className="flex-1 font-semibold text-sm text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="flex-1 font-semibold text-sm text-slate-700 dark:text-slate-200 cursor-pointer truncate"
                     >
                         {list.title}
                     </h3>
@@ -142,9 +160,6 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
                         <DropdownMenuItem onClick={handleCopy}>
                             Copy list
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem>Archive all cards</DropdownMenuItem>
-                        <DropdownMenuItem>Move all cards</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem className="text-red-600" onClick={handleDelete}>
                             Delete list
@@ -171,7 +186,7 @@ export function List({ list, boardLabels, boardMembers, isOverlay }: ListProps) 
                     </div>
                 </SortableContext>
 
-                <AddCardButton listId={list.id} />
+                <AddCardButton listId={list.id} onAdd={handleCardAdd} />
             </div>
         </div>
     )

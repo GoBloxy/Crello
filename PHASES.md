@@ -25,14 +25,14 @@
 - [x] **Member Invitation**: Invite colleagues by email.
 - [x] User Profile auto-creation on board creation
 
-## 🕒 Phase 3: Collaboration & Polish (Next Steps)
-- [ ] Refined Profile & Settings pages
-- [ ] Real-time Collaboration (Real-time DB cursors/indicators)
-- [ ] Notifications System
-- [ ] Board Activity History (detailed logging)
+## ✅ Phase 3: Collaboration & Polish
+- [x] Board Activity History & Real-time sidebar
+- [x] Premium Visuals (Glassmorphism UI, transitions)
+- [x] Global Navbar Search for boards
+- [x] Refined Profile settings & Avatar uploads
 - [ ] Card Templates
-- [ ] Bulk Card Move/Delete
-- [ ] Performance Optimization & Final Polish
+- [ ] Notifications System
+- [x] Performance Optimization & Final Polish
 
 ---
 

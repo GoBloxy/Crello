@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Trash2, Smile } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -22,7 +22,6 @@ export function Comments({ cardId, comments, onUpdate }: CommentsProps) {
 
     const handleAddComment = async () => {
         if (!newComment.trim()) return
-
         const result = await createComment(cardId, newComment.trim())
         if (result.error) {
             toast.error(result.error)
@@ -45,35 +44,36 @@ export function Comments({ cardId, comments, onUpdate }: CommentsProps) {
     }
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center gap-4">
-                <MessageSquare className="h-6 w-6 text-slate-500" />
-                <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Activity</h3>
+        <div className="space-y-4">
+            <div className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-slate-500" />
+                <h3 className="font-medium text-slate-800 dark:text-slate-100">Activity</h3>
             </div>
 
-            <div className="flex gap-4">
-                <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-blue-600 text-white text-xs">M</AvatarFallback>
+            {/* New Comment */}
+            <div className="flex gap-3">
+                <Avatar className="h-7 w-7">
+                    <AvatarFallback className="bg-blue-600 text-white text-xs">U</AvatarFallback>
                 </Avatar>
-                <div className="flex-1 space-y-2">
+                <div className="flex-1">
                     {isAdding ? (
-                        <>
+                        <div className="space-y-2">
                             <Textarea
                                 value={newComment}
                                 onChange={(e) => setNewComment(e.target.value)}
                                 placeholder="Write a comment..."
-                                className="min-h-[100px] bg-white dark:bg-slate-800"
+                                className="min-h-[80px]"
                                 autoFocus
                             />
-                            <div className="flex items-center gap-2">
+                            <div className="flex gap-2">
                                 <Button size="sm" onClick={handleAddComment}>Save</Button>
                                 <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)}>Cancel</Button>
                             </div>
-                        </>
+                        </div>
                     ) : (
                         <div
                             onClick={() => setIsAdding(true)}
-                            className="bg-white dark:bg-slate-800 border rounded-md p-3 shadow-sm cursor-pointer hover:border-slate-400 transition-all text-sm text-slate-500"
+                            className="bg-white dark:bg-slate-800 border rounded p-2 cursor-pointer hover:border-slate-400 text-sm text-slate-500"
                         >
                             Write a comment...
                         </div>
@@ -81,22 +81,22 @@ export function Comments({ cardId, comments, onUpdate }: CommentsProps) {
                 </div>
             </div>
 
-            <div className="space-y-6 pl-12">
+            {/* Comments List */}
+            <div className="space-y-4 pl-10">
                 {comments.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).map((comment) => (
-                    <div key={comment.id} className="space-y-2">
+                    <div key={comment.id} className="space-y-1">
                         <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm text-slate-800 dark:text-slate-100">{comment.user.full_name}</span>
+                            <span className="font-medium text-sm">{comment.user.full_name}</span>
                             <span className="text-xs text-slate-500">
                                 {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
                             </span>
                         </div>
-                        <div className="bg-white dark:bg-slate-800 border rounded-lg p-3 text-sm shadow-sm relative group">
+                        <div className="bg-white dark:bg-slate-800 border rounded p-2 text-sm group">
                             <p>{comment.text}</p>
-                            <div className="mt-2 flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button className="text-xs text-slate-500 hover:underline">Edit</button>
+                            <div className="mt-1 opacity-0 group-hover:opacity-100">
                                 <button
                                     onClick={() => handleDeleteComment(comment.id)}
-                                    className="text-xs text-slate-500 hover:underline hover:text-red-500"
+                                    className="text-xs text-slate-500 hover:text-red-500"
                                 >
                                     Delete
                                 </button>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import {
     DndContext,
     DragEndEvent,
@@ -20,25 +20,21 @@ import { List } from './List'
 import { Card } from './Card'
 import { AddListButton } from './AddListButton'
 import { reorderLists } from '@/lib/actions/lists'
-import { reorderCards, moveCard } from '@/lib/actions/cards'
-import type { BoardWithLists, ListWithCards, CardWithDetails } from '@/types/database.types'
+import { reorderCards } from '@/lib/actions/cards'
+import type { BoardWithLists, ListWithCards } from '@/types/database.types'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { useRealtimeBoard } from '@/lib/hooks/useRealtimeBoard'
-import { useEffect } from 'react'
 
 interface BoardProps {
     board: BoardWithLists
+    onRefresh?: () => void
 }
 
-export function Board({ board }: BoardProps) {
+export function Board({ board, onRefresh }: BoardProps) {
     const [lists, setLists] = useState<ListWithCards[]>(board.lists || [])
     const [activeId, setActiveId] = useState<string | null>(null)
     const [activeType, setActiveType] = useState<'list' | 'card' | null>(null)
 
-    // Enable realtime
-    useRealtimeBoard(board.id)
-
-    // Sync state with props when realtime refresh triggers or props change
+    // Sync lists when board prop changes
     useEffect(() => {
         setLists(board.lists || [])
     }, [board.lists])
@@ -86,7 +82,7 @@ export function Board({ board }: BoardProps) {
         if (!activeListId || !overListId) return
         if (activeListId === overListId) return
 
-        // Move card to new list
+        // Move card to new list (optimistic update)
         setLists((prev) => {
             const activeListIndex = prev.findIndex((l) => l.id === activeListId)
             const overListIndex = prev.findIndex((l) => l.id === overListId)
@@ -94,14 +90,14 @@ export function Board({ board }: BoardProps) {
             if (activeListIndex === -1 || overListIndex === -1) return prev
 
             const newLists = [...prev]
-            const activeList = { ...newLists[activeListIndex] }
-            const overList = { ...newLists[overListIndex] }
+            const activeList = { ...newLists[activeListIndex], cards: [...(newLists[activeListIndex].cards || [])] }
+            const overList = { ...newLists[overListIndex], cards: [...(newLists[overListIndex].cards || [])] }
 
-            const cardIndex = activeList.cards?.findIndex((c) => c.id === activeId) ?? -1
+            const cardIndex = activeList.cards.findIndex((c) => c.id === activeId)
             if (cardIndex === -1) return prev
 
-            const [movedCard] = (activeList.cards || []).splice(cardIndex, 1)
-            overList.cards = [...(overList.cards || []), movedCard]
+            const [movedCard] = activeList.cards.splice(cardIndex, 1)
+            overList.cards.push(movedCard)
 
             newLists[activeListIndex] = activeList
             newLists[overListIndex] = overList
@@ -118,16 +114,16 @@ export function Board({ board }: BoardProps) {
 
         if (!over) return
 
-        const activeId = active.id as string
+        const activeIdVal = active.id as string
         const overId = over.id as string
 
-        if (activeId === overId) return
+        if (activeIdVal === overId) return
 
         const activeType = active.data.current?.type
 
         if (activeType === 'list') {
             // Reorder lists
-            const oldIndex = lists.findIndex((l) => l.id === activeId)
+            const oldIndex = lists.findIndex((l) => l.id === activeIdVal)
             const newIndex = lists.findIndex((l) => l.id === overId)
 
             if (oldIndex !== newIndex) {
@@ -140,8 +136,7 @@ export function Board({ board }: BoardProps) {
             }
         } else if (activeType === 'card') {
             // Find the card and its new position
-            const listId = active.data.current?.listId || over.data.current?.listId
-            const list = lists.find((l) => l.cards?.some((c) => c.id === activeId))
+            const list = lists.find((l) => l.cards?.some((c) => c.id === activeIdVal))
 
             if (list) {
                 const cardIds = list.cards?.map((c) => c.id) || []
@@ -153,7 +148,7 @@ export function Board({ board }: BoardProps) {
     return (
         <div className="flex-1 overflow-hidden">
             <ScrollArea className="h-full">
-                <div className="flex gap-3 p-4 h-full items-start">
+                <div className="flex gap-4 p-4 h-full items-start">
                     <DndContext
                         sensors={sensors}
                         collisionDetection={closestCorners}
@@ -171,6 +166,7 @@ export function Board({ board }: BoardProps) {
                                     list={list}
                                     boardLabels={board.labels || []}
                                     boardMembers={board.members || []}
+                                    onRefresh={onRefresh}
                                 />
                             ))}
                         </SortableContext>
@@ -194,7 +190,7 @@ export function Board({ board }: BoardProps) {
                         </DragOverlay>
                     </DndContext>
 
-                    <AddListButton boardId={board.id} />
+                    <AddListButton boardId={board.id} onRefresh={onRefresh} />
                 </div>
                 <ScrollBar orientation="horizontal" />
             </ScrollArea>

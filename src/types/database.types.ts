@@ -353,6 +353,90 @@ export type Database = {
                     created_at?: string
                 }
             }
+            checklist_sub_items: {
+                Row: {
+                    id: string
+                    text: string
+                    checked: boolean
+                    position: number
+                    parent_item_id: string
+                    created_at: string
+                }
+                Insert: {
+                    id?: string
+                    text: string
+                    checked?: boolean
+                    position: number
+                    parent_item_id: string
+                    created_at?: string
+                }
+                Update: {
+                    id?: string
+                    text?: string
+                    checked?: boolean
+                    position?: number
+                    parent_item_id?: string
+                    created_at?: string
+                }
+            }
+            user_subitem_completions: {
+                Row: {
+                    id: string
+                    user_id: string
+                    sub_item_id: string
+                    completed_at: string
+                }
+                Insert: {
+                    id?: string
+                    user_id: string
+                    sub_item_id: string
+                    completed_at?: string
+                }
+                Update: {
+                    id?: string
+                    user_id?: string
+                    sub_item_id?: string
+                    completed_at?: string
+                }
+            }
+            board_invitations: {
+                Row: {
+                    id: string
+                    board_id: string
+                    invite_code: string
+                    created_by: string | null
+                    expires_at: string | null
+                    max_uses: number | null
+                    use_count: number
+                    role: 'admin' | 'member'
+                    is_active: boolean
+                    created_at: string
+                }
+                Insert: {
+                    id?: string
+                    board_id: string
+                    invite_code: string
+                    created_by?: string | null
+                    expires_at?: string | null
+                    max_uses?: number | null
+                    use_count?: number
+                    role?: 'admin' | 'member'
+                    is_active?: boolean
+                    created_at?: string
+                }
+                Update: {
+                    id?: string
+                    board_id?: string
+                    invite_code?: string
+                    created_by?: string | null
+                    expires_at?: string | null
+                    max_uses?: number | null
+                    use_count?: number
+                    role?: 'admin' | 'member'
+                    is_active?: boolean
+                    created_at?: string
+                }
+            }
         }
         Views: {
             [_ in never]: never
@@ -382,6 +466,8 @@ export type CardLabel = Tables<'card_labels'>
 export type CardMember = Tables<'card_members'>
 export type Checklist = Tables<'checklists'>
 export type ChecklistItem = Tables<'checklist_items'>
+export type ChecklistSubItem = Tables<'checklist_sub_items'>
+export type UserSubItemCompletion = Tables<'user_subitem_completions'>
 export type Comment = Tables<'comments'>
 export type Attachment = Tables<'attachments'>
 export type Activity = Tables<'activities'>
@@ -400,7 +486,11 @@ export type ListWithCards = List & {
 export type CardWithDetails = Card & {
     labels: Label[]
     members: Profile[]
-    checklists: (Checklist & { items: ChecklistItem[] })[]
+    checklists: (Checklist & {
+        items: (ChecklistItem & {
+            sub_items: ChecklistSubItem[]
+        })[]
+    })[]
     comments: (Comment & { user: Profile })[]
     attachments: Attachment[]
 }

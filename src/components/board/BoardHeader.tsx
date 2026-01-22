@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Star, MoreHorizontal, Users, Lock, Globe } from 'lucide-react'
+import { Star, MoreHorizontal, Users, Lock, Globe, Settings, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -15,6 +15,16 @@ import { updateBoard, toggleStarBoard, deleteBoard } from '@/lib/actions/boards'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { InviteMemberDialog } from './InviteMemberDialog'
+import { InviteModal } from './InviteModal'
+import { BoardActivitySidebar } from './BoardActivitySidebar'
+import { useBoard } from '@/components/providers/BoardProvider'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip'
 import type { BoardWithLists } from '@/types/database.types'
 
 interface BoardHeaderProps {
@@ -22,8 +32,11 @@ interface BoardHeaderProps {
 }
 
 export function BoardHeader({ board }: BoardHeaderProps) {
+    const { onlineUsers } = useBoard()
     const [isEditing, setIsEditing] = useState(false)
     const [title, setTitle] = useState(board.title)
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+    const [isInviteOpen, setIsInviteOpen] = useState(false)
 
     const handleTitleSubmit = async () => {
         if (title.trim() && title !== board.title) {
@@ -99,31 +112,84 @@ export function BoardHeader({ board }: BoardHeaderProps) {
 
                 <InviteMemberDialog boardId={board.id} />
 
-                {/* Visibility indicator */}
                 <div className="flex items-center gap-1 text-white/80 text-sm">
                     <Lock className="h-3.5 w-3.5" />
                     <span>Private</span>
                 </div>
+
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    className="ml-2 gap-2 text-blue-700 font-semibold"
+                    onClick={() => setIsInviteOpen(true)}
+                >
+                    <Share2 className="h-4 w-4" />
+                    Share
+                </Button>
+
+                <InviteModal
+                    boardId={board.id}
+                    isOpen={isInviteOpen}
+                    onClose={() => setIsInviteOpen(false)}
+                />
             </div>
 
-            <div className="flex items-center gap-2">
-                {/* Members */}
-                <div className="flex items-center gap-1">
-                    <Users className="h-4 w-4 text-white/80" />
-                    <span className="text-sm text-white/80">
-                        {board.members?.length || 1}
-                    </span>
+            <div className="flex items-center gap-4">
+                {/* Presence */}
+                <div className="flex items-center -space-x-2">
+                    <TooltipProvider>
+                        {onlineUsers.map((user) => (
+                            <Tooltip key={user.user_id}>
+                                <TooltipTrigger asChild>
+                                    <Avatar className="h-8 w-8 border-2 border-slate-900 ring-2 ring-green-500/50">
+                                        <AvatarImage src={user.avatar_url} />
+                                        <AvatarFallback className="bg-blue-600 text-white text-xs">
+                                            {user.full_name?.[0] || '?'}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" className="text-xs">
+                                    <p className="font-semibold">{user.full_name}</p>
+                                    <p className="text-slate-400">Currently online</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        ))}
+                    </TooltipProvider>
                 </div>
 
-                {/* More options */}
+                <div className="w-[1px] h-6 bg-white/10 mx-1" />
+
+                {/* Members Count */}
+                <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-center h-8 px-2 rounded bg-white/10 hover:bg-white/20 transition-colors cursor-default">
+                        <Users className="h-4 w-4 text-white/80 mr-1.5" />
+                        <span className="text-sm font-medium text-white/90">
+                            {board.members?.length || 1}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="w-[1px] h-6 bg-white/10 mx-1" />
+
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-white hover:bg-white/20 gap-2"
+                    onClick={() => setIsSidebarOpen(true)}
+                >
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="hidden sm:inline">Show menu</span>
+                </Button>
+
+                {/* More options (legacy dropdown, maybe merge later) */}
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
                             variant="ghost"
-                            size="sm"
-                            className="text-white hover:bg-white/20"
+                            size="icon"
+                            className="text-white hover:bg-white/20 h-8 w-8"
                         >
-                            <MoreHorizontal className="h-4 w-4" />
+                            <Settings className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
@@ -138,6 +204,13 @@ export function BoardHeader({ board }: BoardHeaderProps) {
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
+
+            <BoardActivitySidebar
+                boardId={board.id}
+                isOpen={isSidebarOpen}
+                onClose={() => setIsSidebarOpen(false)}
+            />
         </div>
     )
 }
+

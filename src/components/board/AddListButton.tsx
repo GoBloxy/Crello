@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,16 +9,24 @@ import { toast } from 'sonner'
 
 interface AddListButtonProps {
     boardId: string
+    onRefresh?: () => void
 }
 
-export function AddListButton({ boardId }: AddListButtonProps) {
+export function AddListButton({ boardId, onRefresh }: AddListButtonProps) {
     const [isAdding, setIsAdding] = useState(false)
     const [title, setTitle] = useState('')
     const [loading, setLoading] = useState(false)
+    const inputRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+        if (isAdding && inputRef.current) {
+            inputRef.current.focus()
+        }
+    }, [isAdding])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!title.trim()) return
+        if (!title.trim() || loading) return
 
         setLoading(true)
         const result = await createList(boardId, title.trim())
@@ -28,7 +36,17 @@ export function AddListButton({ boardId }: AddListButtonProps) {
             toast.error(result.error)
         } else {
             setTitle('')
+            toast.success('List created')
+            onRefresh?.()
             // Keep form open for adding more lists
+            inputRef.current?.focus()
+        }
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'Escape') {
+            setIsAdding(false)
+            setTitle('')
         }
     }
 
@@ -48,16 +66,17 @@ export function AddListButton({ boardId }: AddListButtonProps) {
         <div className="w-72 shrink-0 bg-slate-100 dark:bg-slate-800 rounded-xl p-2">
             <form onSubmit={handleSubmit}>
                 <Input
+                    ref={inputRef}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
+                    onKeyDown={handleKeyDown}
                     placeholder="Enter list title..."
                     className="mb-2"
-                    autoFocus
                     disabled={loading}
                 />
                 <div className="flex items-center gap-2">
                     <Button type="submit" size="sm" disabled={loading || !title.trim()}>
-                        Add list
+                        {loading ? 'Adding...' : 'Add list'}
                     </Button>
                     <Button
                         type="button"

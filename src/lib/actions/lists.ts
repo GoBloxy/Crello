@@ -1,7 +1,6 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { revalidatePath } from 'next/cache'
 
 export async function createList(boardId: string, title: string) {
     const supabase = await createClient() as any
@@ -30,7 +29,6 @@ export async function createList(boardId: string, title: string) {
         return { error: error.message }
     }
 
-    revalidatePath(`/boards/${boardId}`)
     return { data: list }
 }
 
@@ -40,30 +38,20 @@ export async function updateList(listId: string, updates: {
 }) {
     const supabase = await createClient() as any
 
-    const { data: list, error } = await supabase
+    const { error } = await supabase
         .from('lists')
         .update(updates)
         .eq('id', listId)
-        .select('board_id')
-        .single()
 
     if (error) {
         return { error: error.message }
     }
 
-    revalidatePath(`/boards/${list.board_id}`)
     return { success: true }
 }
 
 export async function deleteList(listId: string) {
     const supabase = await createClient() as any
-
-    // Get board_id before deleting
-    const { data: list } = await supabase
-        .from('lists')
-        .select('board_id')
-        .eq('id', listId)
-        .single()
 
     const { error } = await supabase
         .from('lists')
@@ -74,33 +62,27 @@ export async function deleteList(listId: string) {
         return { error: error.message }
     }
 
-    if (list) {
-        revalidatePath(`/boards/${list.board_id}`)
-    }
     return { success: true }
 }
 
 export async function reorderLists(boardId: string, listIds: string[]) {
     const supabase = await createClient() as any
 
-    // Update positions for each list
-    const updates = listIds.map((id, index) => ({
-        id,
-        position: index + 1,
-    }))
-
-    for (const update of updates) {
-        const { error } = await supabase
+    // Update positions for each list in parallel
+    const updates = listIds.map((id, index) =>
+        supabase
             .from('lists')
-            .update({ position: update.position })
-            .eq('id', update.id)
+            .update({ position: index + 1 })
+            .eq('id', id)
+    )
 
-        if (error) {
-            return { error: error.message }
-        }
+    const results = await Promise.all(updates)
+    const error = results.find(r => r.error)?.error
+
+    if (error) {
+        return { error: error.message }
     }
 
-    revalidatePath(`/boards/${boardId}`)
     return { success: true }
 }
 
@@ -110,10 +92,7 @@ export async function copyList(listId: string, includeCards: boolean = true) {
     // Get the list with cards
     const { data: list, error: listError } = await supabase
         .from('lists')
-        .select(`
-      *,
-      cards(*)
-    `)
+        .select(`*, cards(*)`)
         .eq('id', listId)
         .single()
 
@@ -166,7 +145,6 @@ export async function copyList(listId: string, includeCards: boolean = true) {
         }
     }
 
-    revalidatePath(`/boards/${list.board_id}`)
     return { data: newList }
 }
 
@@ -194,27 +172,19 @@ export async function moveAllCards(fromListId: string, toListId: string) {
         return { success: true }
     }
 
-    // Move each card
-    for (const card of sourceCards) {
-        const { error } = await supabase
+    // Move cards in parallel
+    const updates = sourceCards.map((card: any, index: number) =>
+        supabase
             .from('cards')
-            .update({ list_id: toListId, position: startPosition++ })
+            .update({ list_id: toListId, position: startPosition + index })
             .eq('id', card.id)
+    )
 
-        if (error) {
-            return { error: error.message }
-        }
-    }
+    const results = await Promise.all(updates)
+    const error = results.find(r => r.error)?.error
 
-    // Get board_id for revalidation
-    const { data: list } = await supabase
-        .from('lists')
-        .select('board_id')
-        .eq('id', fromListId)
-        .single()
-
-    if (list) {
-        revalidatePath(`/boards/${list.board_id}`)
+    if (error) {
+        return { error: error.message }
     }
 
     return { success: true }

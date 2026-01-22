@@ -1,72 +1,138 @@
 'use client'
 
-import { useState, useRef } from 'react'
-import { Paperclip, Trash2, ExternalLink, FileIcon, ImageIcon, FileTextIcon } from 'lucide-react'
+import { useState, useRef, useCallback } from 'react'
+import { Paperclip, Trash2, ExternalLink, FileIcon, ImageIcon, FileTextIcon, Upload, ImagePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
-import { createAttachment, deleteAttachment } from '@/lib/actions/cards'
+import { createAttachment, deleteAttachment, updateCard } from '@/lib/actions/cards'
 import { toast } from 'sonner'
 import { formatDistanceToNow } from 'date-fns'
+import { cn } from '@/lib/utils'
 
 interface AttachmentManagerProps {
     cardId: string
     attachments: any[]
+    currentCoverUrl?: string | null
     onUpdate: () => void
 }
 
-export function AttachmentManager({ cardId, attachments, onUpdate }: AttachmentManagerProps) {
+export function AttachmentManager({ cardId, attachments, currentCoverUrl, onUpdate }: AttachmentManagerProps) {
     const [isUploading, setIsUploading] = useState(false)
+    const [isDragging, setIsDragging] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (!file) return
+    const handleFileUpload = async (files: FileList | null) => {
+        if (!files || files.length === 0) return
 
         setIsUploading(true)
         const supabase = createClient()
 
-        // 1. Upload to Storage
-        const fileName = `${Date.now()}-${file.name}`
-        const { data: uploadData, error: uploadError } = await supabase.storage
-            .from('attachments')
-            .upload(`${cardId}/${fileName}`, file)
+        try {
+            for (const file of Array.from(files)) {
+                // Generate unique filename
+                const fileExt = file.name.split('.').pop()
+                const fileName = `${cardId}/${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${fileExt}`
 
-        if (uploadError) {
-            toast.error('Failed to upload file')
-            setIsUploading(false)
-            return
-        }
+                // Upload to Supabase Storage
+                const { data: uploadData, error: uploadError } = await supabase.storage
+                    .from('attachments')
+                    .upload(fileName, file, {
+                        cacheControl: '3600',
+                        upsert: false
+                    })
 
-        // 2. Get Public URL
-        const { data: { publicUrl } } = supabase.storage
-            .from('attachments')
-            .getPublicUrl(`${cardId}/${fileName}`)
+                if (uploadError) {
+                    toast.error(`Failed to upload ${file.name}: ${uploadError.message}`)
+                    continue
+                }
 
-        // 3. Save to Database
-        const result = await createAttachment(cardId, publicUrl, file.name, file.type)
+                // Get public URL
+                const { data: urlData } = supabase.storage
+                    .from('attachments')
+                    .getPublicUrl(fileName)
 
-        if (result.error) {
-            toast.error(result.error)
-        } else {
-            toast.success('File attached')
+                // Create attachment record with file_size
+                const result = await createAttachment(
+                    cardId,
+                    urlData.publicUrl,
+                    file.name,
+                    file.type,
+                    file.size
+                )
+
+                if (result.error) {
+                    toast.error(`Failed to save ${file.name}: ${result.error}`)
+                } else {
+                    toast.success(`Uploaded ${file.name}`)
+                }
+            }
+
             onUpdate()
+        } catch (error: any) {
+            toast.error('Upload failed: ' + error.message)
+        } finally {
+            setIsUploading(false)
+            if (fileInputRef.current) fileInputRef.current.value = ''
         }
-
-        setIsUploading(false)
-        if (fileInputRef.current) fileInputRef.current.value = ''
     }
 
-    const handleDeleteAttachment = async (id: string, url: string) => {
+    const handleDeleteAttachment = async (id: string, fileUrl: string) => {
         if (confirm('Delete attachment?')) {
+            // If this was the cover, remove it
+            if (currentCoverUrl === fileUrl) {
+                await updateCard(cardId, { cover_image_url: null })
+            }
+
             const result = await deleteAttachment(id)
             if (result.error) {
                 toast.error(result.error)
             } else {
-                // Optionally delete from storage too
+                toast.success('Attachment deleted')
                 onUpdate()
             }
         }
     }
+
+    const handleSetAsCover = async (fileUrl: string, fileType?: string) => {
+        if (!fileType?.startsWith('image/')) {
+            toast.error('Only images can be set as cover')
+            return
+        }
+
+        const result = await updateCard(cardId, { cover_image_url: fileUrl })
+        if (result.error) {
+            toast.error(result.error)
+        } else {
+            toast.success('Cover image updated')
+            onUpdate()
+        }
+    }
+
+    const handleRemoveCover = async () => {
+        const result = await updateCard(cardId, { cover_image_url: null })
+        if (result.error) {
+            toast.error(result.error)
+        } else {
+            toast.success('Cover removed')
+            onUpdate()
+        }
+    }
+
+    const handleDragOver = useCallback((e: React.DragEvent) => {
+        e.preventDefault()
+        setIsDragging(true)
+    }, [])
+
+    const handleDragLeave = useCallback((e: React.DragEvent) => {
+        e.preventDefault()
+        setIsDragging(false)
+    }, [])
+
+    const handleDrop = useCallback((e: React.DragEvent) => {
+        e.preventDefault()
+        setIsDragging(false)
+        handleFileUpload(e.dataTransfer.files)
+    }, [])
 
     const getFileIcon = (type?: string) => {
         if (type?.startsWith('image/')) return <ImageIcon className="h-5 w-5" />
@@ -74,61 +140,159 @@ export function AttachmentManager({ cardId, attachments, onUpdate }: AttachmentM
         return <FileIcon className="h-5 w-5" />
     }
 
+    const formatFileSize = (bytes?: number) => {
+        if (!bytes) return ''
+        if (bytes < 1024) return `${bytes} B`
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    }
+
+    const imageAttachments = attachments.filter(a => a.file_type?.startsWith('image/'))
+    const otherAttachments = attachments.filter(a => !a.file_type?.startsWith('image/'))
+
     return (
         <div className="space-y-4">
             <div className="flex items-center gap-4">
-                <Paperclip className="h-6 w-6 text-slate-500" />
-                <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Attachments</h3>
+                <Paperclip className="h-5 w-5 text-slate-500" />
+                <h3 className="font-medium text-slate-800 dark:text-slate-100">
+                    Attachments {attachments.length > 0 && <span className="text-slate-400">({attachments.length})</span>}
+                </h3>
             </div>
 
-            <div className="pl-10 space-y-3">
-                {attachments.map((attachment) => (
-                    <div key={attachment.id} className="flex gap-4 group hover:bg-slate-100 dark:hover:bg-slate-800 p-2 rounded-md transition-all">
-                        <div className="h-16 w-24 bg-slate-200 dark:bg-slate-700 rounded flex items-center justify-center overflow-hidden shrink-0">
-                            {attachment.file_type?.startsWith('image/') ? (
-                                <img src={attachment.url} alt={attachment.file_name} className="h-full w-full object-cover" />
-                            ) : (
-                                getFileIcon(attachment.file_type)
-                            )}
-                        </div>
-                        <div className="flex-1 py-1 space-y-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                                <span className="font-semibold text-sm truncate">{attachment.file_name}</span>
-                                <a href={attachment.url} target="_blank" rel="noopener noreferrer">
-                                    <ExternalLink className="h-3 w-3 text-slate-400 hover:text-slate-600" />
-                                </a>
-                            </div>
-                            <p className="text-xs text-slate-500">
-                                Added {formatDistanceToNow(new Date(attachment.created_at), { addSuffix: true })}
-                            </p>
-                            <div className="flex items-center gap-3">
-                                <button
-                                    onClick={() => handleDeleteAttachment(attachment.id, attachment.url)}
-                                    className="text-xs text-slate-500 hover:underline hover:text-red-500"
-                                >
-                                    Delete
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                ))}
-
-                <div className="pt-2">
+            <div className="pl-9 space-y-4">
+                {/* Drop Zone */}
+                <div
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    className={cn(
+                        "border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer",
+                        isDragging
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                            : "border-slate-300 dark:border-slate-600 hover:border-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
+                        isUploading && "opacity-50 pointer-events-none"
+                    )}
+                    onClick={() => fileInputRef.current?.click()}
+                >
                     <input
                         type="file"
                         ref={fileInputRef}
-                        onChange={handleFileUpload}
+                        multiple
+                        onChange={(e) => handleFileUpload(e.target.files)}
                         className="hidden"
                     />
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                    >
-                        {isUploading ? 'Uploading...' : 'Add attachment'}
-                    </Button>
+                    <Upload className="h-6 w-6 mx-auto text-slate-400 mb-1" />
+                    <p className="text-sm text-slate-500">
+                        {isUploading ? 'Uploading...' : 'Drop files or click to upload'}
+                    </p>
                 </div>
+
+                {/* Image Gallery */}
+                {imageAttachments.length > 0 && (
+                    <div className="space-y-2">
+                        <h4 className="text-xs font-medium text-slate-500 uppercase">Images</h4>
+                        <div className="grid grid-cols-3 gap-2">
+                            {imageAttachments.map((attachment) => (
+                                <div
+                                    key={attachment.id}
+                                    className={cn(
+                                        "relative group aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 border-2",
+                                        currentCoverUrl === attachment.file_url
+                                            ? "border-blue-500"
+                                            : "border-transparent hover:border-slate-300 dark:hover:border-slate-600"
+                                    )}
+                                >
+                                    <img
+                                        src={attachment.file_url}
+                                        alt={attachment.filename}
+                                        className="w-full h-full object-cover"
+                                    />
+
+                                    {/* Cover badge */}
+                                    {currentCoverUrl === attachment.file_url && (
+                                        <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-blue-500 text-white text-[10px] rounded font-medium">
+                                            Cover
+                                        </div>
+                                    )}
+
+                                    {/* Action overlay */}
+                                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1">
+                                        {currentCoverUrl === attachment.file_url ? (
+                                            <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                className="h-6 text-xs px-2"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    handleRemoveCover()
+                                                }}
+                                            >
+                                                Remove
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                className="h-6 text-xs px-2"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    handleSetAsCover(attachment.file_url, attachment.file_type)
+                                                }}
+                                            >
+                                                <ImagePlus className="h-3 w-3 mr-1" />
+                                                Cover
+                                            </Button>
+                                        )}
+                                        <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            className="h-6 text-xs px-2"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleDeleteAttachment(attachment.id, attachment.file_url)
+                                            }}
+                                        >
+                                            <Trash2 className="h-3 w-3" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {/* Other Files List */}
+                {otherAttachments.length > 0 && (
+                    <div className="space-y-2">
+                        <h4 className="text-xs font-medium text-slate-500 uppercase">Files</h4>
+                        {otherAttachments.map((attachment) => (
+                            <div key={attachment.id} className="flex gap-3 group hover:bg-slate-100 dark:hover:bg-slate-800 p-2 rounded-md transition-all">
+                                <div className="h-12 w-16 bg-slate-200 dark:bg-slate-700 rounded flex items-center justify-center shrink-0">
+                                    {getFileIcon(attachment.file_type)}
+                                </div>
+                                <div className="flex-1 py-0.5 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-medium text-sm truncate">{attachment.filename}</span>
+                                        <a href={attachment.file_url} target="_blank" rel="noopener noreferrer">
+                                            <ExternalLink className="h-3 w-3 text-slate-400 hover:text-slate-600" />
+                                        </a>
+                                    </div>
+                                    <p className="text-xs text-slate-500">
+                                        {formatFileSize(attachment.file_size)} • Added {formatDistanceToNow(new Date(attachment.created_at), { addSuffix: true })}
+                                    </p>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-500"
+                                    onClick={() => handleDeleteAttachment(attachment.id, attachment.file_url)}
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     )

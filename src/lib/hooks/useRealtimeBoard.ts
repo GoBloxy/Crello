@@ -1,12 +1,23 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 
 export function useRealtimeBoard(boardId: string) {
     const router = useRouter()
     const supabase = createClient()
+    const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+    // Debounced refresh to avoid multiple rapid refreshes
+    const debouncedRefresh = useCallback(() => {
+        if (refreshTimeoutRef.current) {
+            clearTimeout(refreshTimeoutRef.current)
+        }
+        refreshTimeoutRef.current = setTimeout(() => {
+            router.refresh()
+        }, 500) // Wait 500ms before refreshing
+    }, [router])
 
     useEffect(() => {
         const channel = supabase
@@ -19,9 +30,7 @@ export function useRealtimeBoard(boardId: string) {
                     table: 'lists',
                     filter: `board_id=eq.${boardId}`,
                 },
-                () => {
-                    router.refresh()
-                }
+                debouncedRefresh
             )
             .on(
                 'postgres_changes',
@@ -30,9 +39,7 @@ export function useRealtimeBoard(boardId: string) {
                     schema: 'public',
                     table: 'cards',
                 },
-                () => {
-                    router.refresh()
-                }
+                debouncedRefresh
             )
             .on(
                 'postgres_changes',
@@ -41,9 +48,7 @@ export function useRealtimeBoard(boardId: string) {
                     schema: 'public',
                     table: 'comments',
                 },
-                () => {
-                    router.refresh()
-                }
+                debouncedRefresh
             )
             .on(
                 'postgres_changes',
@@ -52,9 +57,7 @@ export function useRealtimeBoard(boardId: string) {
                     schema: 'public',
                     table: 'checklists',
                 },
-                () => {
-                    router.refresh()
-                }
+                debouncedRefresh
             )
             .on(
                 'postgres_changes',
@@ -63,9 +66,7 @@ export function useRealtimeBoard(boardId: string) {
                     schema: 'public',
                     table: 'checklist_items',
                 },
-                () => {
-                    router.refresh()
-                }
+                debouncedRefresh
             )
             .on(
                 'postgres_changes',
@@ -74,14 +75,15 @@ export function useRealtimeBoard(boardId: string) {
                     schema: 'public',
                     table: 'user_item_completions',
                 },
-                () => {
-                    router.refresh()
-                }
+                debouncedRefresh
             )
             .subscribe()
 
         return () => {
+            if (refreshTimeoutRef.current) {
+                clearTimeout(refreshTimeoutRef.current)
+            }
             supabase.removeChannel(channel)
         }
-    }, [boardId, router, supabase])
+    }, [boardId, debouncedRefresh, supabase])
 }

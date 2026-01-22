@@ -109,14 +109,7 @@ export function CreateBoardDialog({ isCard = false, variant = 'default' }: Creat
                     {/* Preview */}
                     <div
                         className="h-28 rounded-lg flex items-center justify-center transition-all"
-                        style={{
-                            background: selectedBackground.includes('gradient')
-                                ? selectedBackground
-                                : selectedBackground,
-                            backgroundColor: !selectedBackground.includes('gradient')
-                                ? selectedBackground
-                                : undefined,
-                        }}
+                        style={{ background: selectedBackground }}
                     >
                         <div className="w-32 h-6 bg-white/30 rounded" />
                     </div>

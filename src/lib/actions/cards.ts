@@ -1,7 +1,6 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { revalidatePath } from 'next/cache'
 
 export async function createCard(listId: string, title: string) {
     const supabase = await createClient() as any
@@ -48,8 +47,6 @@ export async function createCard(listId: string, title: string) {
             user_id: user.id,
             data: { title },
         })
-
-        revalidatePath(`/boards/${list.board_id}`)
     }
 
     return { data: card }
@@ -77,29 +74,11 @@ export async function updateCard(cardId: string, updates: {
         return { error: error.message }
     }
 
-    // Get board_id for revalidation
-    const { data: list } = await supabase
-        .from('lists')
-        .select('board_id')
-        .eq('id', card.list_id)
-        .single()
-
-    if (list) {
-        revalidatePath(`/boards/${list.board_id}`)
-    }
-
     return { success: true }
 }
 
 export async function deleteCard(cardId: string) {
     const supabase = await createClient() as any
-
-    // Get list_id before deleting
-    const { data: card } = await supabase
-        .from('cards')
-        .select('list_id')
-        .eq('id', cardId)
-        .single()
 
     const { error } = await supabase
         .from('cards')
@@ -108,18 +87,6 @@ export async function deleteCard(cardId: string) {
 
     if (error) {
         return { error: error.message }
-    }
-
-    if (card) {
-        const { data: list } = await supabase
-            .from('lists')
-            .select('board_id')
-            .eq('id', card.list_id)
-            .single()
-
-        if (list) {
-            revalidatePath(`/boards/${list.board_id}`)
-        }
     }
 
     return { success: true }
@@ -140,44 +107,25 @@ export async function moveCard(cardId: string, newListId: string, newPosition: n
         return { error: error.message }
     }
 
-    // Get board_id for revalidation
-    const { data: list } = await supabase
-        .from('lists')
-        .select('board_id')
-        .eq('id', newListId)
-        .single()
-
-    if (list) {
-        revalidatePath(`/boards/${list.board_id}`)
-    }
-
     return { success: true }
 }
 
 export async function reorderCards(listId: string, cardIds: string[]) {
     const supabase = await createClient() as any
 
-    // Update positions for each card
-    for (let i = 0; i < cardIds.length; i++) {
-        const { error } = await supabase
+    // Update positions for each card in parallel
+    const updates = cardIds.map((id, index) =>
+        supabase
             .from('cards')
-            .update({ position: i + 1, list_id: listId })
-            .eq('id', cardIds[i])
+            .update({ position: index + 1, list_id: listId })
+            .eq('id', id)
+    )
 
-        if (error) {
-            return { error: error.message }
-        }
-    }
+    const results = await Promise.all(updates)
+    const error = results.find(r => r.error)?.error
 
-    // Get board_id for revalidation
-    const { data: list } = await supabase
-        .from('lists')
-        .select('board_id')
-        .eq('id', listId)
-        .single()
-
-    if (list) {
-        revalidatePath(`/boards/${list.board_id}`)
+    if (error) {
+        return { error: error.message }
     }
 
     return { success: true }
@@ -223,17 +171,6 @@ export async function copyCard(cardId: string, targetListId: string) {
 
     if (error) {
         return { error: error.message }
-    }
-
-    // Get board_id for revalidation
-    const { data: list } = await supabase
-        .from('lists')
-        .select('board_id')
-        .eq('id', targetListId)
-        .single()
-
-    if (list) {
-        revalidatePath(`/boards/${list.board_id}`)
     }
 
     return { data: newCard }
@@ -376,7 +313,7 @@ export async function toggleChecklistItem(itemId: string, checked: boolean) {
     if (checked) {
         const { error } = await supabase
             .from('user_item_completions')
-            .upsert({ item_id: itemId, user_id: user.id })
+            .upsert({ item_id: itemId, user_id: user.id }, { onConflict: 'user_id,item_id' })
 
         if (error) return { error: error.message }
     } else {
@@ -446,16 +383,27 @@ export async function deleteComment(commentId: string) {
 }
 
 // Attachment actions
-export async function createAttachment(cardId: string, url: string, fileName: string, fileType?: string) {
+export async function createAttachment(
+    cardId: string,
+    fileUrl: string,
+    filename: string,
+    fileType?: string,
+    fileSize?: number
+) {
     const supabase = await createClient() as any
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Unauthorized')
 
     const { data, error } = await supabase
         .from('attachments')
         .insert({
             card_id: cardId,
-            url,
-            file_name: fileName,
+            file_url: fileUrl,
+            filename: filename,
             file_type: fileType,
+            file_size: fileSize,
+            uploaded_by: user.id,
         })
         .select()
         .single()
@@ -474,6 +422,110 @@ export async function deleteAttachment(attachmentId: string) {
         .from('attachments')
         .delete()
         .eq('id', attachmentId)
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { success: true }
+}
+
+// ============================================
+// SUB-ITEM ACTIONS (Nested Checklists)
+// ============================================
+
+export async function createSubItem(parentItemId: string, text: string) {
+    const supabase = await createClient() as any
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Unauthorized')
+
+    // Get the highest position
+    const { data: subItems } = await supabase
+        .from('checklist_sub_items')
+        .select('position')
+        .eq('parent_item_id', parentItemId)
+        .order('position', { ascending: false })
+        .limit(1)
+
+    const newPosition = subItems && subItems.length > 0 ? subItems[0].position + 1 : 1
+
+    const { data, error } = await supabase
+        .from('checklist_sub_items')
+        .insert({
+            text,
+            parent_item_id: parentItemId,
+            position: newPosition,
+        })
+        .select()
+        .single()
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { data }
+}
+
+export async function toggleSubItem(subItemId: string, checked: boolean) {
+    const supabase = await createClient() as any
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Unauthorized')
+
+    if (checked) {
+        // Add completion record for this user
+        const { error } = await supabase
+            .from('user_subitem_completions')
+            .upsert({
+                user_id: user.id,
+                sub_item_id: subItemId,
+                completed_at: new Date().toISOString(),
+            }, {
+                onConflict: 'user_id,sub_item_id'
+            })
+
+        if (error) {
+            return { error: error.message }
+        }
+    } else {
+        // Remove completion record for this user
+        const { error } = await supabase
+            .from('user_subitem_completions')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('sub_item_id', subItemId)
+
+        if (error) {
+            return { error: error.message }
+        }
+    }
+
+    return { success: true }
+}
+
+export async function deleteSubItem(subItemId: string) {
+    const supabase = await createClient() as any
+
+    const { error } = await supabase
+        .from('checklist_sub_items')
+        .delete()
+        .eq('id', subItemId)
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { success: true }
+}
+
+export async function updateSubItem(subItemId: string, text: string) {
+    const supabase = await createClient() as any
+
+    const { error } = await supabase
+        .from('checklist_sub_items')
+        .update({ text })
+        .eq('id', subItemId)
 
     if (error) {
         return { error: error.message }

@@ -2,9 +2,15 @@
 
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Calendar, CheckSquare, MessageSquare, Paperclip } from 'lucide-react'
+import { Calendar, CheckSquare, MessageSquare, Paperclip, Image } from 'lucide-react'
 import { format, isPast, isToday, isTomorrow } from 'date-fns'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useAuth } from '@/components/providers'
@@ -56,12 +62,25 @@ export function Card({ card, listId, boardLabels, isOverlay }: CardProps) {
     // Get card labels - handle both direct labels array and nested structure
     const cardLabels = (card.labels as any)?.map((cl: any) => cl.label || cl).filter(Boolean) || []
 
+    // Check for urgent/priority labels
+    const hasUrgentLabel = cardLabels.some((l: any) =>
+        l.name?.toLowerCase().includes('urgent') || l.color === '#eb5a46'
+    )
+    const hasDoneLabel = cardLabels.some((l: any) =>
+        l.name?.toLowerCase().includes('done') || l.color === '#61bd4f'
+    )
+
     // Calculate checklist progress
     const allItems = card.checklists?.flatMap((c: any) => c.items || []) || []
     const totalItems = allItems.length
     const completedItems = allItems.filter((item: any) =>
         item.completions?.some((c: any) => (c.user_id === user?.id || c.user?.id === user?.id))
     ).length
+
+    // Count image attachments
+    const imageAttachments = card.attachments?.filter((a: any) =>
+        a.file_type?.startsWith('image/')
+    ) || []
 
     // Format due date
     const getDueDateBadge = () => {
@@ -97,6 +116,22 @@ export function Card({ card, listId, boardLabels, isOverlay }: CardProps) {
         )
     }
 
+    // Generate label strip styles
+    const getLabelStripStyle = () => {
+        if (cardLabels.length === 0) return null
+        if (cardLabels.length === 1) {
+            return { backgroundColor: cardLabels[0].color }
+        }
+        // Multiple labels - create gradient
+        const colors = cardLabels.map((l: any) => l.color)
+        const gradient = colors.map((c: string, i: number) =>
+            `${c} ${(i / colors.length) * 100}%, ${c} ${((i + 1) / colors.length) * 100}%`
+        ).join(', ')
+        return { background: `linear-gradient(90deg, ${gradient})` }
+    }
+
+    const labelStripStyle = getLabelStripStyle()
+
     return (
         <div
             ref={setNodeRef}
@@ -105,37 +140,76 @@ export function Card({ card, listId, boardLabels, isOverlay }: CardProps) {
             {...listeners}
             onClick={handleOpenModal}
             className={cn(
-                'bg-white dark:bg-slate-700 rounded-lg shadow-sm cursor-pointer hover:ring-2 hover:ring-blue-400 transition-all group',
-                isDragging && 'opacity-50',
-                isOverlay && 'shadow-lg rotate-3'
+                'group relative bg-white/80 dark:bg-slate-800/80 backdrop-blur-md rounded-xl border border-white/20 dark:border-slate-700/50 shadow-sm cursor-pointer hover:shadow-md hover:border-blue-400/50 dark:hover:border-blue-400/30 transition-all duration-200 overflow-hidden',
+                isDragging && 'opacity-30',
+                isOverlay && 'shadow-2xl rotate-[2deg] scale-105 border-blue-500',
+                hasUrgentLabel && 'ring-2 ring-red-400/50',
+                hasDoneLabel && 'opacity-75'
             )}
         >
-            {/* Card cover */}
-            {card.cover_color && (
+            {/* Subtle glow on hover */}
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-xl opacity-0 group-hover:opacity-10 transition duration-300" />
+
+            {/* Label Color Strip - Prominent indicator at top */}
+            {labelStripStyle && (
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div
+                                className="h-2 w-full cursor-pointer"
+                                style={labelStripStyle}
+                            />
+                        </TooltipTrigger>
+                        <TooltipContent side="top" className="flex flex-wrap gap-1 max-w-xs">
+                            {cardLabels.map((label: any) => (
+                                <span
+                                    key={label.id}
+                                    className="px-2 py-0.5 rounded text-xs text-white font-medium"
+                                    style={{ backgroundColor: label.color }}
+                                >
+                                    {label.name || 'Label'}
+                                </span>
+                            ))}
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            )}
+
+            {/* Card cover color */}
+            {card.cover_color && !labelStripStyle && (
                 <div
                     className="h-8 rounded-t-lg"
                     style={{ backgroundColor: card.cover_color }}
                 />
             )}
+
+            {/* Card cover image */}
             {card.cover_image_url && (
                 <div
-                    className="h-28 rounded-t-lg bg-cover bg-center"
+                    className="h-28 bg-cover bg-center"
                     style={{ backgroundImage: `url(${card.cover_image_url})` }}
                 />
             )}
 
             <div className="p-2 space-y-2">
-                {/* Labels */}
+                {/* Expanded Labels - Show individual label pills for clarity */}
                 {cardLabels.length > 0 && (
                     <div className="flex flex-wrap gap-1">
-                        {cardLabels.map((label: any) => (
+                        {cardLabels.slice(0, 4).map((label: any) => (
                             <span
                                 key={label.id}
-                                className="h-2 w-8 rounded-full"
+                                className="px-1.5 py-0.5 rounded text-[10px] text-white font-medium truncate max-w-[60px]"
                                 style={{ backgroundColor: label.color }}
                                 title={label.name || ''}
-                            />
+                            >
+                                {label.name || ''}
+                            </span>
                         ))}
+                        {cardLabels.length > 4 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300">
+                                +{cardLabels.length - 4}
+                            </span>
+                        )}
                     </div>
                 )}
 
