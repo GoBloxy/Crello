@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useRef, useCallback } from 'react'
-import { Paperclip, Trash2, ExternalLink, FileIcon, ImageIcon, FileTextIcon, Upload, ImagePlus } from 'lucide-react'
+import { Paperclip, Trash2, ExternalLink, FileIcon, ImageIcon, FileTextIcon, Upload, ImagePlus, Link2, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
 import { createAttachment, deleteAttachment, updateCard } from '@/lib/actions/cards'
 import { toast } from 'sonner'
@@ -19,6 +20,10 @@ interface AttachmentManagerProps {
 export function AttachmentManager({ cardId, attachments, currentCoverUrl, onUpdate }: AttachmentManagerProps) {
     const [isUploading, setIsUploading] = useState(false)
     const [isDragging, setIsDragging] = useState(false)
+    const [showLinkForm, setShowLinkForm] = useState(false)
+    const [linkUrl, setLinkUrl] = useState('')
+    const [linkName, setLinkName] = useState('')
+    const [isAddingLink, setIsAddingLink] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const handleFileUpload = async (files: FileList | null) => {
@@ -134,10 +139,65 @@ export function AttachmentManager({ cardId, attachments, currentCoverUrl, onUpda
         handleFileUpload(e.dataTransfer.files)
     }, [])
 
+    const handleAddLink = async () => {
+        if (!linkUrl.trim()) {
+            toast.error('Please enter a URL')
+            return
+        }
+
+        // Validate URL
+        let url = linkUrl.trim()
+        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+            url = 'https://' + url
+        }
+
+        try {
+            new URL(url)
+        } catch {
+            toast.error('Please enter a valid URL')
+            return
+        }
+
+        setIsAddingLink(true)
+
+        // Extract domain for display name if not provided
+        const displayName = linkName.trim() || new URL(url).hostname.replace('www.', '')
+
+        const result = await createAttachment(
+            cardId,
+            url,
+            displayName,
+            'link',  // Use 'link' as file_type to identify URL attachments
+            0
+        )
+
+        setIsAddingLink(false)
+
+        if (result.error) {
+            toast.error(result.error)
+        } else {
+            toast.success('Link attached')
+            setLinkUrl('')
+            setLinkName('')
+            setShowLinkForm(false)
+            onUpdate()
+        }
+    }
+
     const getFileIcon = (type?: string) => {
+        if (type === 'link') return <Globe className="h-5 w-5" />
         if (type?.startsWith('image/')) return <ImageIcon className="h-5 w-5" />
         if (type === 'application/pdf') return <FileTextIcon className="h-5 w-5" />
         return <FileIcon className="h-5 w-5" />
+    }
+
+    const getFaviconUrl = (url: string) => {
+        try {
+            const domain = new URL(url).hostname
+            return `https://www.google.com/s2/favicons?domain=${domain}&sz=32`
+        } catch {
+            return null
+        }
     }
 
     const formatFileSize = (bytes?: number) => {
@@ -148,7 +208,8 @@ export function AttachmentManager({ cardId, attachments, currentCoverUrl, onUpda
     }
 
     const imageAttachments = attachments.filter(a => a.file_type?.startsWith('image/'))
-    const otherAttachments = attachments.filter(a => !a.file_type?.startsWith('image/'))
+    const linkAttachments = attachments.filter(a => a.file_type === 'link')
+    const otherAttachments = attachments.filter(a => !a.file_type?.startsWith('image/') && a.file_type !== 'link')
 
     return (
         <div className="space-y-4">
@@ -160,32 +221,84 @@ export function AttachmentManager({ cardId, attachments, currentCoverUrl, onUpda
             </div>
 
             <div className="pl-9 space-y-4">
-                {/* Drop Zone */}
-                <div
-                    onDragOver={handleDragOver}
-                    onDragLeave={handleDragLeave}
-                    onDrop={handleDrop}
-                    className={cn(
-                        "border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer",
-                        isDragging
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
-                            : "border-slate-300 dark:border-slate-600 hover:border-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
-                        isUploading && "opacity-50 pointer-events-none"
-                    )}
-                    onClick={() => fileInputRef.current?.click()}
-                >
-                    <input
-                        type="file"
-                        ref={fileInputRef}
-                        multiple
-                        onChange={(e) => handleFileUpload(e.target.files)}
-                        className="hidden"
-                    />
-                    <Upload className="h-6 w-6 mx-auto text-slate-400 mb-1" />
-                    <p className="text-sm text-slate-500">
-                        {isUploading ? 'Uploading...' : 'Drop files or click to upload'}
-                    </p>
+                {/* Upload / Link buttons */}
+                <div className="flex gap-2">
+                    <div
+                        onDragOver={handleDragOver}
+                        onDragLeave={handleDragLeave}
+                        onDrop={handleDrop}
+                        className={cn(
+                            "flex-1 border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer",
+                            isDragging
+                                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                                : "border-slate-300 dark:border-slate-600 hover:border-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
+                            isUploading && "opacity-50 pointer-events-none"
+                        )}
+                        onClick={() => fileInputRef.current?.click()}
+                    >
+                        <input
+                            type="file"
+                            ref={fileInputRef}
+                            multiple
+                            onChange={(e) => handleFileUpload(e.target.files)}
+                            className="hidden"
+                        />
+                        <Upload className="h-5 w-5 mx-auto text-slate-400 mb-1" />
+                        <p className="text-xs text-slate-500">
+                            {isUploading ? 'Uploading...' : 'Upload files'}
+                        </p>
+                    </div>
+                    <button
+                        onClick={() => setShowLinkForm(!showLinkForm)}
+                        className={cn(
+                            "flex-1 border-2 border-dashed rounded-lg p-4 text-center transition-colors",
+                            "border-slate-300 dark:border-slate-600 hover:border-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
+                            showLinkForm && "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                        )}
+                    >
+                        <Link2 className="h-5 w-5 mx-auto text-slate-400 mb-1" />
+                        <p className="text-xs text-slate-500">Attach a link</p>
+                    </button>
                 </div>
+
+                {/* Link Form */}
+                {showLinkForm && (
+                    <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg space-y-2">
+                        <Input
+                            placeholder="Paste any link here..."
+                            value={linkUrl}
+                            onChange={(e) => setLinkUrl(e.target.value)}
+                            className="h-9 text-sm"
+                            autoFocus
+                        />
+                        <Input
+                            placeholder="Link name (optional)"
+                            value={linkName}
+                            onChange={(e) => setLinkName(e.target.value)}
+                            className="h-9 text-sm"
+                        />
+                        <div className="flex gap-2 justify-end">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setShowLinkForm(false)
+                                    setLinkUrl('')
+                                    setLinkName('')
+                                }}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={handleAddLink}
+                                disabled={isAddingLink || !linkUrl.trim()}
+                            >
+                                {isAddingLink ? 'Adding...' : 'Attach'}
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
                 {/* Image Gallery */}
                 {imageAttachments.length > 0 && (
@@ -258,6 +371,49 @@ export function AttachmentManager({ cardId, attachments, currentCoverUrl, onUpda
                                 </div>
                             ))}
                         </div>
+                    </div>
+                )}
+
+                {/* Links Section */}
+                {linkAttachments.length > 0 && (
+                    <div className="space-y-2">
+                        <h4 className="text-xs font-medium text-slate-500 uppercase">Links</h4>
+                        {linkAttachments.map((attachment) => {
+                            const faviconUrl = getFaviconUrl(attachment.file_url)
+                            return (
+                                <div key={attachment.id} className="flex gap-3 group hover:bg-slate-100 dark:hover:bg-slate-800 p-2 rounded-md transition-all">
+                                    <div className="h-12 w-16 bg-slate-200 dark:bg-slate-700 rounded flex items-center justify-center shrink-0">
+                                        {faviconUrl ? (
+                                            <img src={faviconUrl} alt="" className="h-5 w-5" />
+                                        ) : (
+                                            <Globe className="h-5 w-5 text-slate-500" />
+                                        )}
+                                    </div>
+                                    <div className="flex-1 py-0.5 min-w-0">
+                                        <a
+                                            href={attachment.file_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="flex items-center gap-2 hover:text-blue-600 transition-colors"
+                                        >
+                                            <span className="font-medium text-sm truncate">{attachment.filename}</span>
+                                            <ExternalLink className="h-3 w-3 text-slate-400" />
+                                        </a>
+                                        <p className="text-xs text-slate-500 truncate">
+                                            {attachment.file_url}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-500"
+                                        onClick={() => handleDeleteAttachment(attachment.id, attachment.file_url)}
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            )
+                        })}
                     </div>
                 )}
 

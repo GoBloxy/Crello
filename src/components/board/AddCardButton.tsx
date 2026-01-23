@@ -28,19 +28,19 @@ export function AddCardButton({ listId, onAdd }: AddCardButtonProps) {
         e?.preventDefault()
         if (!title.trim() || loading) return
 
+        const cardTitle = title.trim()
+        setTitle('') // Clear immediately for better UX
         setLoading(true)
-        const result = await createCard(listId, title.trim())
+        
+        const result = await createCard(listId, cardTitle)
         setLoading(false)
 
         if (result?.error) {
             toast.error(result.error)
-        } else {
-            setTitle('')
-            toast.success('Card created')
-            if (result.data) {
-                onAdd?.(result.data)
-            }
-            // Keep form open for adding more cards
+            setTitle(cardTitle) // Restore on error
+        } else if (result.data) {
+            onAdd?.(result.data)
+            // Keep form open and focus for adding more cards
             textareaRef.current?.focus()
         }
     }
@@ -60,7 +60,7 @@ export function AddCardButton({ listId, onAdd }: AddCardButtonProps) {
         return (
             <button
                 onClick={() => setIsAdding(true)}
-                className="w-full mt-2 p-2 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg flex items-center gap-1 transition-colors"
+                className="w-full mt-1 py-1.5 px-2 text-sm text-slate-600 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/10 rounded-lg flex items-center gap-1 transition-colors"
             >
                 <Plus className="h-4 w-4" />
                 <span>Add a card</span>
@@ -69,7 +69,7 @@ export function AddCardButton({ listId, onAdd }: AddCardButtonProps) {
     }
 
     return (
-        <div className="mt-2">
+        <div className="mt-1">
             <form onSubmit={handleSubmit}>
                 <Textarea
                     ref={textareaRef}
@@ -77,17 +77,18 @@ export function AddCardButton({ listId, onAdd }: AddCardButtonProps) {
                     onChange={(e) => setTitle(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Enter a title for this card..."
-                    className="min-h-[60px] resize-none mb-2"
+                    className="min-h-[54px] resize-none mb-1.5 bg-white dark:bg-slate-700 shadow-sm text-sm"
                     disabled={loading}
                 />
-                <div className="flex items-center gap-2">
-                    <Button type="submit" size="sm" disabled={loading || !title.trim()}>
+                <div className="flex items-center gap-1">
+                    <Button type="submit" size="sm" className="h-8" disabled={loading || !title.trim()}>
                         {loading ? 'Adding...' : 'Add card'}
                     </Button>
                     <Button
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="h-8 w-8"
                         onClick={() => {
                             setIsAdding(false)
                             setTitle('')

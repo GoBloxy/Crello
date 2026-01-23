@@ -81,6 +81,19 @@ export async function joinBoard(code: string) {
         return { error: 'Invalid or expired invitation' }
     }
 
+    // Check if invitation has expired
+    if (invite.expires_at) {
+        const expiresAt = new Date(invite.expires_at)
+        if (expiresAt < new Date()) {
+            return { error: 'This invitation has expired' }
+        }
+    }
+
+    // Check if max uses reached
+    if (invite.max_uses && invite.use_count >= invite.max_uses) {
+        return { error: 'This invitation has reached its maximum number of uses' }
+    }
+
     // Check if already a member
     const { data: existingMember } = await supabase
         .from('board_members')

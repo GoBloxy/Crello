@@ -11,6 +11,7 @@ import {
     useSensor,
     useSensors,
     closestCorners,
+    defaultDropAnimationSideEffects,
 } from '@dnd-kit/core'
 import {
     SortableContext,
@@ -46,6 +47,17 @@ export function Board({ board, onRefresh }: BoardProps) {
             },
         })
     )
+
+    // Custom drop animation for smoother transitions
+    const dropAnimation = {
+        sideEffects: defaultDropAnimationSideEffects({
+            styles: {
+                active: {
+                    opacity: '0.5',
+                },
+            },
+        }),
+    }
 
     // Find active item for overlay
     const activeList = activeType === 'list'
@@ -171,9 +183,9 @@ export function Board({ board, onRefresh }: BoardProps) {
                             ))}
                         </SortableContext>
 
-                        <DragOverlay>
+                        <DragOverlay dropAnimation={dropAnimation} zIndex={1000}>
                             {activeList && (
-                                <div className="opacity-80">
+                                <div className="opacity-90 cursor-grabbing">
                                     <List
                                         list={activeList}
                                         boardLabels={board.labels || []}
@@ -183,7 +195,7 @@ export function Board({ board, onRefresh }: BoardProps) {
                                 </div>
                             )}
                             {activeCard && (
-                                <div className="opacity-80">
+                                <div className="opacity-90 cursor-grabbing w-72">
                                     <Card card={activeCard as any} isOverlay />
                                 </div>
                             )}

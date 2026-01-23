@@ -2,9 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Trello, Search, Bell, Plus } from 'lucide-react'
+import { LayoutGrid, Bell, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { UserMenu } from './UserMenu'
 import { NavbarSearch } from './NavbarSearch'
 import { CreateBoardDialog } from '@/components/board/CreateBoardDialog'
@@ -20,47 +19,50 @@ export function Navbar() {
 
     return (
         <TooltipProvider>
-            <header className="h-14 bg-slate-900/95 backdrop-blur-sm border-b border-slate-700 flex items-center justify-between px-4 sticky top-0 z-50">
+            <header className="h-11 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-3 sticky top-0 z-50">
                 {/* Left section */}
-                <div className="flex items-center gap-4">
-                    <Link href="/boards" className="flex items-center gap-2 text-white hover:opacity-80 transition-opacity">
-                        <Trello className="h-6 w-6 text-blue-400" />
-                        <span className="font-bold text-lg hidden sm:block">Trello Clone</span>
+                <div className="flex items-center gap-2">
+                    <Link 
+                        href="/boards" 
+                        className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    >
+                        <div className="w-6 h-6 bg-gradient-to-br from-blue-500 to-blue-600 rounded flex items-center justify-center">
+                            <LayoutGrid className="h-3.5 w-3.5 text-white" />
+                        </div>
+                        <span className="font-bold text-slate-800 dark:text-white hidden sm:block">Trello</span>
                     </Link>
 
-                    <nav className="hidden md:flex items-center gap-1">
+                    <div className="hidden md:flex items-center">
                         <Button
                             variant="ghost"
                             size="sm"
                             asChild
-                            className={`text-slate-300 hover:text-white hover:bg-slate-700 ${pathname === '/boards' ? 'bg-slate-700 text-white' : ''
-                                }`}
+                            className={`h-8 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                                pathname === '/boards' ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white' : ''
+                            }`}
                         >
                             <Link href="/boards">Boards</Link>
                         </Button>
-                    </nav>
+                    </div>
 
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div>
-                                <CreateBoardDialog variant="navbar" />
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>Create new board</TooltipContent>
-                    </Tooltip>
+                    <CreateBoardDialog variant="navbar" />
                 </div>
 
                 {/* Center section - Search */}
-                <div className="flex-1 max-w-md mx-4 hidden md:block">
+                <div className="flex-1 max-w-lg mx-4 hidden md:block">
                     <NavbarSearch />
                 </div>
 
                 {/* Right section */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-slate-300 hover:text-white hover:bg-slate-700">
-                                <Bell className="h-5 w-5" />
+                            <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                            >
+                                <Bell className="h-4 w-4" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>Notifications</TooltipContent>

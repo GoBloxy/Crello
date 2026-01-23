@@ -170,6 +170,21 @@ export async function deleteBoard(boardId: string) {
 export async function inviteMemberToBoard(boardId: string, email: string, role: 'admin' | 'member' = 'member') {
     const supabase = await createClient() as any
 
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Unauthorized')
+
+    // Check if current user is admin
+    const { data: currentMember } = await supabase
+        .from('board_members')
+        .select('role')
+        .eq('board_id', boardId)
+        .eq('user_id', user.id)
+        .single()
+
+    if (currentMember?.role !== 'admin') {
+        return { error: 'Only admins can invite members' }
+    }
+
     // Find user by email
     const { data: profile, error: profileError } = await supabase
         .from('profiles')

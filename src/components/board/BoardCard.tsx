@@ -37,27 +37,29 @@ export function BoardCard({ board }: BoardCardProps) {
     return (
         <Link href={`/boards/${board.id}`}>
             <div
-                className="relative h-24 rounded-lg overflow-hidden group cursor-pointer transition-transform hover:scale-[1.02]"
+                className="relative h-24 rounded-md overflow-hidden group cursor-pointer hover:opacity-90 transition-opacity"
                 style={bgStyle}
             >
                 {/* Overlay */}
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors" />
+                <div className="absolute inset-0 bg-black/20" />
 
                 {/* Content */}
-                <div className="relative h-full p-3 flex flex-col justify-between">
-                    <h3 className="font-semibold text-white line-clamp-2">{board.title}</h3>
+                <div className="relative h-full p-2 flex flex-col">
+                    <h3 className="font-bold text-white text-sm line-clamp-2">
+                        {board.title}
+                    </h3>
 
                     {/* Star button */}
                     <button
                         onClick={handleStarClick}
-                        className="absolute bottom-2 right-2 p-1 rounded hover:bg-white/20 transition-colors"
+                        className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                         <Star
                             className={cn(
                                 'h-4 w-4 transition-colors',
                                 board.starred
-                                    ? 'text-yellow-400 fill-yellow-400'
-                                    : 'text-white/70 hover:text-white'
+                                    ? 'text-yellow-400 fill-yellow-400 opacity-100'
+                                    : 'text-white/80 hover:text-white'
                             )}
                         />
                     </button>

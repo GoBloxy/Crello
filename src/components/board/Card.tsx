@@ -140,73 +140,43 @@ export function Card({ card, listId, boardLabels, isOverlay }: CardProps) {
             {...listeners}
             onClick={handleOpenModal}
             className={cn(
-                'group relative bg-white/80 dark:bg-slate-800/80 backdrop-blur-md rounded-xl border border-white/20 dark:border-slate-700/50 shadow-sm cursor-pointer hover:shadow-md hover:border-blue-400/50 dark:hover:border-blue-400/30 transition-all duration-200 overflow-hidden',
-                isDragging && 'opacity-30',
-                isOverlay && 'shadow-2xl rotate-[2deg] scale-105 border-blue-500',
-                hasUrgentLabel && 'ring-2 ring-red-400/50',
-                hasDoneLabel && 'opacity-75'
+                'group relative bg-white dark:bg-slate-800 rounded-lg shadow-sm hover:shadow-md cursor-pointer transition-shadow duration-150',
+                isDragging && 'opacity-50 rotate-2 scale-105',
+                isOverlay && 'shadow-lg ring-2 ring-blue-500',
+                hasUrgentLabel && 'border-l-4 border-l-red-500',
+                hasDoneLabel && 'opacity-60'
             )}
         >
-            {/* Subtle glow on hover */}
-            <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-xl opacity-0 group-hover:opacity-10 transition duration-300" />
-
-            {/* Label Color Strip - Prominent indicator at top */}
-            {labelStripStyle && (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div
-                                className="h-2 w-full cursor-pointer"
-                                style={labelStripStyle}
-                            />
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="flex flex-wrap gap-1 max-w-xs">
-                            {cardLabels.map((label: any) => (
-                                <span
-                                    key={label.id}
-                                    className="px-2 py-0.5 rounded text-xs text-white font-medium"
-                                    style={{ backgroundColor: label.color }}
-                                >
-                                    {label.name || 'Label'}
-                                </span>
-                            ))}
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            )}
-
-            {/* Card cover color */}
-            {card.cover_color && !labelStripStyle && (
-                <div
-                    className="h-8 rounded-t-lg"
-                    style={{ backgroundColor: card.cover_color }}
-                />
-            )}
-
             {/* Card cover image */}
             {card.cover_image_url && (
                 <div
-                    className="h-28 bg-cover bg-center"
+                    className="h-36 rounded-t-lg bg-cover bg-center"
                     style={{ backgroundImage: `url(${card.cover_image_url})` }}
                 />
             )}
 
-            <div className="p-2 space-y-2">
-                {/* Expanded Labels - Show individual label pills for clarity */}
+            {/* Card cover color */}
+            {card.cover_color && !card.cover_image_url && (
+                <div
+                    className="h-9 rounded-t-lg"
+                    style={{ backgroundColor: card.cover_color }}
+                />
+            )}
+
+            <div className="p-2.5 space-y-1.5">
+                {/* Labels */}
                 {cardLabels.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                         {cardLabels.slice(0, 4).map((label: any) => (
                             <span
                                 key={label.id}
-                                className="px-1.5 py-0.5 rounded text-[10px] text-white font-medium truncate max-w-[60px]"
+                                className="h-2 w-8 rounded-sm hover:h-4 transition-all duration-150 cursor-pointer"
                                 style={{ backgroundColor: label.color }}
                                 title={label.name || ''}
-                            >
-                                {label.name || ''}
-                            </span>
+                            />
                         ))}
                         {cardLabels.length > 4 && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300">
+                            <span className="h-2 w-4 rounded-sm bg-slate-300 dark:bg-slate-600 text-[8px] flex items-center justify-center">
                                 +{cardLabels.length - 4}
                             </span>
                         )}
@@ -214,67 +184,71 @@ export function Card({ card, listId, boardLabels, isOverlay }: CardProps) {
                 )}
 
                 {/* Title */}
-                <p className="text-sm text-slate-700 dark:text-slate-200">{card.title}</p>
+                <p className="text-sm text-slate-700 dark:text-slate-200 leading-snug">
+                    {card.title}
+                </p>
 
                 {/* Badges */}
-                <div className="flex items-center gap-2 flex-wrap">
-                    {getDueDateBadge()}
+                {(getDueDateBadge() || card.description || totalItems > 0 || (card.comments && card.comments.length > 0) || (card.attachments && card.attachments.length > 0) || (card.members && card.members.length > 0)) && (
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        {getDueDateBadge()}
 
-                    {card.description && (
-                        <span className="text-slate-400" title="This card has a description">
-                            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M4 6h16M4 12h16M4 18h10" />
-                            </svg>
-                        </span>
-                    )}
+                        {card.description && (
+                            <span className="text-slate-400 dark:text-slate-500" title="Has description">
+                                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M4 6h16M4 12h16M4 18h10" />
+                                </svg>
+                            </span>
+                        )}
 
-                    {totalItems > 0 && (
-                        <span
-                            className={cn(
-                                'flex items-center gap-1 text-xs',
-                                completedItems === totalItems
-                                    ? 'text-green-600 dark:text-green-400'
-                                    : 'text-slate-500 dark:text-slate-400'
-                            )}
-                        >
-                            <CheckSquare className="h-3 w-3" />
-                            {completedItems}/{totalItems}
-                        </span>
-                    )}
+                        {totalItems > 0 && (
+                            <span
+                                className={cn(
+                                    'flex items-center gap-0.5 text-[11px] px-1 py-0.5 rounded',
+                                    completedItems === totalItems
+                                        ? 'bg-green-500 text-white'
+                                        : 'text-slate-500 dark:text-slate-400'
+                                )}
+                            >
+                                <CheckSquare className="h-3 w-3" />
+                                {completedItems}/{totalItems}
+                            </span>
+                        )}
 
-                    {card.comments && card.comments.length > 0 && (
-                        <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                            <MessageSquare className="h-3 w-3" />
-                            {card.comments.length}
-                        </span>
-                    )}
+                        {card.comments && card.comments.length > 0 && (
+                            <span className="flex items-center gap-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                <MessageSquare className="h-3 w-3" />
+                                {card.comments.length}
+                            </span>
+                        )}
 
-                    {card.attachments && card.attachments.length > 0 && (
-                        <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                            <Paperclip className="h-3 w-3" />
-                            {card.attachments.length}
-                        </span>
-                    )}
+                        {card.attachments && card.attachments.length > 0 && (
+                            <span className="flex items-center gap-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                <Paperclip className="h-3 w-3" />
+                                {card.attachments.length}
+                            </span>
+                        )}
 
-                    {/* Members */}
-                    {card.members && card.members.length > 0 && (
-                        <div className="flex -space-x-1 ml-auto">
-                            {card.members.slice(0, 3).map((member) => (
-                                <Avatar key={member.id} className="h-6 w-6 border-2 border-white dark:border-slate-700">
-                                    <AvatarImage src={member.avatar_url || undefined} />
-                                    <AvatarFallback className="text-xs bg-blue-600 text-white">
-                                        {member.full_name?.[0] || '?'}
-                                    </AvatarFallback>
-                                </Avatar>
-                            ))}
-                            {card.members.length > 3 && (
-                                <div className="h-6 w-6 rounded-full bg-slate-300 dark:bg-slate-600 flex items-center justify-center text-xs border-2 border-white dark:border-slate-700">
-                                    +{card.members.length - 3}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
+                        {/* Members */}
+                        {card.members && card.members.length > 0 && (
+                            <div className="flex -space-x-1 ml-auto">
+                                {card.members.slice(0, 2).map((member: any) => (
+                                    <Avatar key={member.user?.id || member.id} className="h-5 w-5 border border-white dark:border-slate-800">
+                                        <AvatarImage src={member.user?.avatar_url || member.avatar_url || undefined} />
+                                        <AvatarFallback className="text-[9px] bg-blue-500 text-white">
+                                            {(member.user?.full_name || member.full_name)?.[0] || '?'}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                ))}
+                                {card.members.length > 2 && (
+                                    <div className="h-5 w-5 rounded-full bg-slate-300 dark:bg-slate-600 flex items-center justify-center text-[9px] font-medium border border-white dark:border-slate-800">
+                                        +{card.members.length - 2}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     )

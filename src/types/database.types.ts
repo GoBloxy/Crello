@@ -437,6 +437,76 @@ export type Database = {
                     created_at?: string
                 }
             }
+            member_ratings: {
+                Row: {
+                    id: string
+                    board_id: string
+                    rated_user_id: string
+                    rater_user_id: string
+                    rating: number
+                    comment: string | null
+                    created_at: string
+                    updated_at: string
+                }
+                Insert: {
+                    id?: string
+                    board_id: string
+                    rated_user_id: string
+                    rater_user_id: string
+                    rating: number
+                    comment?: string | null
+                    created_at?: string
+                    updated_at?: string
+                }
+                Update: {
+                    id?: string
+                    board_id?: string
+                    rated_user_id?: string
+                    rater_user_id?: string
+                    rating?: number
+                    comment?: string | null
+                    created_at?: string
+                    updated_at?: string
+                }
+            }
+            member_performance: {
+                Row: {
+                    id: string
+                    board_id: string
+                    user_id: string
+                    tasks_assigned: number
+                    tasks_completed: number
+                    checklist_items_completed: number
+                    avg_rating: number
+                    total_ratings: number
+                    last_activity_at: string | null
+                    updated_at: string
+                }
+                Insert: {
+                    id?: string
+                    board_id: string
+                    user_id: string
+                    tasks_assigned?: number
+                    tasks_completed?: number
+                    checklist_items_completed?: number
+                    avg_rating?: number
+                    total_ratings?: number
+                    last_activity_at?: string | null
+                    updated_at?: string
+                }
+                Update: {
+                    id?: string
+                    board_id?: string
+                    user_id?: string
+                    tasks_assigned?: number
+                    tasks_completed?: number
+                    checklist_items_completed?: number
+                    avg_rating?: number
+                    total_ratings?: number
+                    last_activity_at?: string | null
+                    updated_at?: string
+                }
+            }
         }
         Views: {
             [_ in never]: never

@@ -1,133 +1,28 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useParams, notFound } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { useParams } from 'next/navigation'
 import { BoardHeader } from '@/components/board/BoardHeader'
 import { Board } from '@/components/board/Board'
 import { CardModal } from '@/components/board/CardModal'
 import { BoardProvider } from '@/components/providers/BoardProvider'
-import type { BoardWithLists } from '@/types/database.types'
+import { useBoard, useBoardRefresh } from '@/lib/hooks'
 
-// Completely client-side board page - no SSR, no hydration issues
+// Completely client-side board page using React Query
 export default function BoardPage() {
     const params = useParams()
     const boardId = params?.boardId as string
 
-    const [board, setBoard] = useState<BoardWithLists | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+    // Use React Query for data fetching - handles caching, loading, errors automatically
+    const { data: board, isLoading, error, refetch } = useBoard(boardId)
+    const { invalidateBoard } = useBoardRefresh()
 
-    // Fetch board data client-side
-    useEffect(() => {
-        if (!boardId) return
-
-        const fetchBoard = async () => {
-            setLoading(true)
-            setError(null)
-
-            const supabase = createClient()
-
-            try {
-                // Fetch board with all related data (simplified for speed)
-                const { data: boardData, error: boardError } = await supabase
-                    .from('boards')
-                    .select(`
-                        *,
-                        lists(
-                            *,
-                            cards(
-                                *,
-                                labels:card_labels(label:labels(*)),
-                                members:card_members(user:profiles(*)),
-                                checklists(id, title),
-                                comments(count),
-                                attachments(count)
-                            )
-                        ),
-                        labels(*),
-                        members:board_members(*, user:profiles(*))
-                    `)
-                    .eq('id', boardId)
-                    .single()
-
-                if (boardError) {
-                    console.error('Board fetch error:', boardError)
-                    setError('Board not found')
-                    return
-                }
-
-                // Sort lists and cards by position
-                const data = boardData as any
-                if (data?.lists) {
-                    data.lists = data.lists
-                        .filter((l: any) => !l.archived)
-                        .sort((a: any, b: any) => a.position - b.position)
-                        .map((list: any) => ({
-                            ...list,
-                            cards: (list.cards || [])
-                                .filter((c: any) => !c.archived)
-                                .sort((a: any, b: any) => a.position - b.position)
-                        }))
-                }
-
-                setBoard(data as BoardWithLists)
-            } catch (err) {
-                console.error('Error:', err)
-                setError('Failed to load board')
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchBoard()
-    }, [boardId])
-
-    // Refresh function for child components
-    const refreshBoard = async () => {
-        if (!boardId) return
-
-        const supabase = createClient()
-
-        const { data: boardData } = await supabase
-            .from('boards')
-            .select(`
-                *,
-                lists(
-                    *,
-                    cards(
-                        *,
-                        labels:card_labels(label:labels(*)),
-                        members:card_members(user:profiles(*)),
-                        checklists(id, title),
-                        comments(count),
-                        attachments(count)
-                    )
-                ),
-                labels(*),
-                members:board_members(*, user:profiles(*))
-            `)
-            .eq('id', boardId)
-            .single()
-
-        const data = boardData as any
-        if (data?.lists) {
-            data.lists = data.lists
-                .filter((l: any) => !l.archived)
-                .sort((a: any, b: any) => a.position - b.position)
-                .map((list: any) => ({
-                    ...list,
-                    cards: (list.cards || [])
-                        .filter((c: any) => !c.archived)
-                        .sort((a: any, b: any) => a.position - b.position)
-                }))
-        }
-
-        setBoard(data as BoardWithLists)
+    // Refresh function for child components - now uses React Query invalidation
+    const refreshBoard = () => {
+        invalidateBoard(boardId)
     }
 
     // Loading state
-    if (loading) {
+    if (isLoading) {
         return (
             <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-gradient-to-br from-blue-600 to-blue-800">
                 <div className="text-center">
@@ -144,7 +39,9 @@ export default function BoardPage() {
             <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-gradient-to-br from-red-600 to-red-800">
                 <div className="text-center text-white">
                     <h1 className="text-2xl font-bold mb-2">Board not found</h1>
-                    <p className="text-white/80">{error || 'This board does not exist or you do not have access.'}</p>
+                    <p className="text-white/80">
+                        {error?.message || 'This board does not exist or you do not have access.'}
+                    </p>
                 </div>
             </div>
         )

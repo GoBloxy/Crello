@@ -1,7 +1,7 @@
 import { getBoards } from '@/lib/actions/boards'
 import { BoardCard } from '@/components/board/BoardCard'
 import { CreateBoardDialog } from '@/components/board/CreateBoardDialog'
-import { Star, LayoutGrid } from 'lucide-react'
+import { Star, Clock } from 'lucide-react'
 
 export default async function BoardsPage() {
     let boards: any[] | null = null
@@ -16,7 +16,7 @@ export default async function BoardsPage() {
 
     if (errorMsg) {
         return (
-            <div className="container mx-auto px-4 py-12 text-center">
+            <div className="max-w-4xl mx-auto px-4 py-12 text-center">
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 max-w-md mx-auto">
                     <h2 className="text-red-800 dark:text-red-400 font-bold mb-2">Failed to load boards</h2>
                     <p className="text-red-600 dark:text-red-300 text-sm">{errorMsg}</p>
@@ -29,20 +29,20 @@ export default async function BoardsPage() {
     }
 
     const starredBoards = boards?.filter((b) => b.starred) || []
-    const otherBoards = boards?.filter((b) => !b.starred) || []
+    const recentBoards = boards?.slice(0, 4) || []
 
     return (
-        <div className="container mx-auto px-4 py-8">
+        <div className="max-w-6xl mx-auto px-4 py-6">
             {/* Starred Boards */}
             {starredBoards.length > 0 && (
                 <section className="mb-8">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Star className="h-5 w-5 text-yellow-500 fill-yellow-500" />
-                        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+                    <div className="flex items-center gap-2 mb-3">
+                        <Star className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
                             Starred boards
                         </h2>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                         {starredBoards.map((board) => (
                             <BoardCard key={board.id} board={board} />
                         ))}
@@ -50,32 +50,44 @@ export default async function BoardsPage() {
                 </section>
             )}
 
-            {/* All Boards */}
-            <section>
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                        <LayoutGrid className="h-5 w-5 text-slate-600 dark:text-slate-400" />
-                        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
-                            Your boards
+            {/* Recently viewed */}
+            {recentBoards.length > 0 && (
+                <section className="mb-8">
+                    <div className="flex items-center gap-2 mb-3">
+                        <Clock className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+                            Recently viewed
                         </h2>
                     </div>
-                    <CreateBoardDialog />
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {recentBoards.map((board) => (
+                            <BoardCard key={board.id} board={board} />
+                        ))}
+                    </div>
+                </section>
+            )}
+
+            {/* Your Workspaces */}
+            <section>
+                <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+                        Your boards
+                    </h2>
                 </div>
 
                 {boards && boards.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                        {otherBoards.map((board) => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {boards.map((board) => (
                             <BoardCard key={board.id} board={board} />
                         ))}
                         <CreateBoardDialog isCard />
                     </div>
                 ) : (
-                    <div className="text-center py-12 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                        <LayoutGrid className="h-12 w-12 mx-auto text-slate-400 mb-4" />
-                        <h3 className="text-lg font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <div className="text-center py-10 bg-slate-50 dark:bg-slate-800/50 rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-700">
+                        <h3 className="text-base font-medium text-slate-700 dark:text-slate-300 mb-1">
                             No boards yet
                         </h3>
-                        <p className="text-slate-500 dark:text-slate-400 mb-4">
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
                             Create your first board to get started
                         </p>
                         <CreateBoardDialog />

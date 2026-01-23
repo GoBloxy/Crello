@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Star, MoreHorizontal, Users, Lock, Globe, Settings, Share2 } from 'lucide-react'
+import { Star, MoreHorizontal, Users, Lock, Globe, Settings, Share2, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -17,6 +17,8 @@ import { cn } from '@/lib/utils'
 import { InviteMemberDialog } from './InviteMemberDialog'
 import { InviteModal } from './InviteModal'
 import { BoardActivitySidebar } from './BoardActivitySidebar'
+import { BoardResources } from './BoardResources'
+import { TeamPerformanceModal } from './TeamPerformanceModal'
 import { useBoard } from '@/components/providers/BoardProvider'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -37,6 +39,7 @@ export function BoardHeader({ board }: BoardHeaderProps) {
     const [title, setTitle] = useState(board.title)
     const [isSidebarOpen, setIsSidebarOpen] = useState(false)
     const [isInviteOpen, setIsInviteOpen] = useState(false)
+    const [isPerformanceOpen, setIsPerformanceOpen] = useState(false)
 
     const handleTitleSubmit = async () => {
         if (title.trim() && title !== board.title) {
@@ -68,8 +71,8 @@ export function BoardHeader({ board }: BoardHeaderProps) {
     }
 
     return (
-        <div className="h-14 px-4 flex items-center justify-between bg-black/20 backdrop-blur-sm">
-            <div className="flex items-center gap-3">
+        <div className="h-12 px-2 flex items-center justify-between bg-black/30 backdrop-blur-sm">
+            <div className="flex items-center gap-1">
                 {/* Title */}
                 {isEditing ? (
                     <Input
@@ -83,13 +86,13 @@ export function BoardHeader({ board }: BoardHeaderProps) {
                                 setIsEditing(false)
                             }
                         }}
-                        className="h-8 w-48 bg-white/90 text-slate-800 font-semibold"
+                        className="h-8 w-48 bg-white text-slate-800 font-bold"
                         autoFocus
                     />
                 ) : (
                     <h1
                         onClick={() => setIsEditing(true)}
-                        className="text-lg font-semibold text-white cursor-pointer hover:bg-white/20 px-2 py-1 rounded"
+                        className="text-lg font-bold text-white cursor-pointer hover:bg-white/20 px-2 py-1 rounded transition-colors"
                     >
                         {board.title}
                     </h1>
@@ -99,7 +102,7 @@ export function BoardHeader({ board }: BoardHeaderProps) {
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-white hover:bg-white/20"
+                    className="h-8 w-8 text-white/80 hover:text-white hover:bg-white/20"
                     onClick={handleStarClick}
                 >
                     <Star
@@ -110,21 +113,43 @@ export function BoardHeader({ board }: BoardHeaderProps) {
                     />
                 </Button>
 
-                <InviteMemberDialog boardId={board.id} />
+                <div className="h-4 w-px bg-white/20 mx-1" />
 
-                <div className="flex items-center gap-1 text-white/80 text-sm">
-                    <Lock className="h-3.5 w-3.5" />
-                    <span>Private</span>
-                </div>
+                {/* Members avatars */}
+                <TooltipProvider>
+                    <div className="flex items-center -space-x-1">
+                        {board.members?.slice(0, 5).map((member: any) => (
+                            <Tooltip key={member.user?.id || member.id}>
+                                <TooltipTrigger asChild>
+                                    <Avatar className="h-7 w-7 border-2 border-transparent hover:border-white/50 transition-colors cursor-pointer">
+                                        <AvatarImage src={member.user?.avatar_url} />
+                                        <AvatarFallback className="bg-blue-500 text-white text-xs">
+                                            {member.user?.full_name?.[0] || '?'}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" className="text-xs">
+                                    <p className="font-semibold">{member.user?.full_name}</p>
+                                    <p className="text-slate-400">{member.role}</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        ))}
+                        {(board.members?.length || 0) > 5 && (
+                            <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center text-xs text-white font-medium">
+                                +{(board.members?.length || 0) - 5}
+                            </div>
+                        )}
+                    </div>
+                </TooltipProvider>
 
                 <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
-                    className="ml-2 gap-2 text-blue-700 font-semibold"
+                    className="h-8 ml-1 text-white/90 hover:text-white hover:bg-white/20 gap-1.5"
                     onClick={() => setIsInviteOpen(true)}
                 >
-                    <Share2 className="h-4 w-4" />
-                    Share
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Share</span>
                 </Button>
 
                 <InviteModal
@@ -134,70 +159,40 @@ export function BoardHeader({ board }: BoardHeaderProps) {
                 />
             </div>
 
-            <div className="flex items-center gap-4">
-                {/* Presence */}
-                <div className="flex items-center -space-x-2">
-                    <TooltipProvider>
-                        {onlineUsers.map((user) => (
-                            <Tooltip key={user.user_id}>
-                                <TooltipTrigger asChild>
-                                    <Avatar className="h-8 w-8 border-2 border-slate-900 ring-2 ring-green-500/50">
-                                        <AvatarImage src={user.avatar_url} />
-                                        <AvatarFallback className="bg-blue-600 text-white text-xs">
-                                            {user.full_name?.[0] || '?'}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                </TooltipTrigger>
-                                <TooltipContent side="bottom" className="text-xs">
-                                    <p className="font-semibold">{user.full_name}</p>
-                                    <p className="text-slate-400">Currently online</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        ))}
-                    </TooltipProvider>
-                </div>
-
-                <div className="w-[1px] h-6 bg-white/10 mx-1" />
-
-                {/* Members Count */}
-                <div className="flex items-center gap-2">
-                    <div className="flex items-center justify-center h-8 px-2 rounded bg-white/10 hover:bg-white/20 transition-colors cursor-default">
-                        <Users className="h-4 w-4 text-white/80 mr-1.5" />
-                        <span className="text-sm font-medium text-white/90">
-                            {board.members?.length || 1}
-                        </span>
-                    </div>
-                </div>
-
-                <div className="w-[1px] h-6 bg-white/10 mx-1" />
-
+            <div className="flex items-center gap-1">
+                {/* Team Performance Button */}
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="text-white hover:bg-white/20 gap-2"
-                    onClick={() => setIsSidebarOpen(true)}
+                    className="h-8 text-white/90 hover:text-white hover:bg-white/20 gap-1.5"
+                    onClick={() => setIsPerformanceOpen(true)}
                 >
-                    <MoreHorizontal className="h-4 w-4" />
-                    <span className="hidden sm:inline">Show menu</span>
+                    <Trophy className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Team</span>
                 </Button>
 
-                {/* More options (legacy dropdown, maybe merge later) */}
+                <BoardResources boardId={board.id} />
+
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
                             variant="ghost"
-                            size="icon"
-                            className="text-white hover:bg-white/20 h-8 w-8"
+                            size="sm"
+                            className="h-8 text-white/90 hover:text-white hover:bg-white/20 gap-1.5"
                         >
-                            <Settings className="h-4 w-4" />
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="hidden sm:inline">Menu</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuItem onClick={() => setIsSidebarOpen(true)}>
+                            Activity
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem disabled>About this board</DropdownMenuItem>
                         <DropdownMenuItem disabled>Change background</DropdownMenuItem>
                         <DropdownMenuItem disabled>Settings</DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem disabled>Copy board</DropdownMenuItem>
                         <DropdownMenuItem className="text-red-600" onClick={handleDelete}>
                             Delete board
                         </DropdownMenuItem>
@@ -209,6 +204,13 @@ export function BoardHeader({ board }: BoardHeaderProps) {
                 boardId={board.id}
                 isOpen={isSidebarOpen}
                 onClose={() => setIsSidebarOpen(false)}
+            />
+
+            <TeamPerformanceModal
+                isOpen={isPerformanceOpen}
+                onClose={() => setIsPerformanceOpen(false)}
+                boardId={board.id}
+                boardMembers={board.members || []}
             />
         </div>
     )

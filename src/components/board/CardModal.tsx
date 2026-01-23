@@ -1,10 +1,9 @@
 'use client'
 
-import { useEffect, useState, useCallback, useRef } from 'react'
-import { useRouter, useSearchParams, usePathname } from 'next/navigation'
+import { useEffect, useState, useCallback } from 'react'
+import { useRouter, useSearchParams, usePathname, useParams } from 'next/navigation'
 import {
-    X, AlignLeft, CheckSquare, MessageSquare, Paperclip,
-    Clock, Trash2
+    AlignLeft, CheckSquare, Clock, Trash2, User, Tag, Calendar, Paperclip
 } from 'lucide-react'
 import {
     Dialog, DialogContent, DialogTitle,
@@ -14,8 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Editor } from '@/components/ui/editor'
-import { updateCard, deleteCard, createChecklist } from '@/lib/actions/cards'
-import { createClient } from '@/lib/supabase/client'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -25,7 +23,8 @@ import { LabelPicker } from './LabelPicker'
 import { MemberPicker } from './MemberPicker'
 import { DueDatePicker } from './DueDatePicker'
 import { AttachmentManager } from './AttachmentManager'
-import type { CardWithDetails, Label } from '@/types/database.types'
+import { useCard, useCardMutations } from '@/lib/hooks'
+import type { Label } from '@/types/database.types'
 
 interface CardModalProps {
     boardLabels: Label[]
@@ -37,130 +36,73 @@ export function CardModal({ boardLabels, boardMembers, onRefresh }: CardModalPro
     const router = useRouter()
     const pathname = usePathname()
     const searchParams = useSearchParams()
+    const params = useParams()
     const cardId = searchParams.get('cardId')
+    const boardId = params?.boardId as string | undefined
 
-    const [card, setCard] = useState<CardWithDetails | null>(null)
-    const [loading, setLoading] = useState(false)
     const [mounted, setMounted] = useState(false)
+    const [isClosing, setIsClosing] = useState(false) // For instant close
     const [isEditingTitle, setIsEditingTitle] = useState(false)
     const [title, setTitle] = useState('')
     const [description, setDescription] = useState('')
     const [isEditingDescription, setIsEditingDescription] = useState(false)
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
-    const abortControllerRef = useRef<AbortController | null>(null)
+    // React Query hooks for data fetching and mutations
+    const { data: card, isLoading, error, refetch } = useCard(cardId)
+    const { updateCard, deleteCard, createChecklist, refreshCard } = useCardMutations(boardId)
 
     // Only render after client mount to avoid hydration issues
     useEffect(() => {
         setMounted(true)
-        return () => {
-            // Cleanup any pending requests on unmount
-            if (abortControllerRef.current) {
-                abortControllerRef.current.abort()
-            }
-        }
     }, [])
 
-    const handleClose = useCallback(() => {
-        // Cancel any pending requests before closing
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
+    // Reset isClosing when cardId changes (new card opened)
+    useEffect(() => {
+        if (cardId) {
+            setIsClosing(false)
         }
-        const params = new URLSearchParams(searchParams.toString())
-        params.delete('cardId')
-        router.push(`${pathname}${params.toString() ? `?${params.toString()}` : ''}`)
+    }, [cardId])
+
+    // Sync local state when card data changes
+    useEffect(() => {
+        if (card) {
+            setTitle(card.title || '')
+            setDescription(card.description || '')
+        }
+    }, [card])
+
+    const handleClose = useCallback(() => {
+        // Instantly hide the modal
+        setIsClosing(true)
+        
+        // Update URL in background
+        const newParams = new URLSearchParams(searchParams.toString())
+        newParams.delete('cardId')
+        const newUrl = `${pathname}${newParams.toString() ? `?${newParams.toString()}` : ''}`
+        router.replace(newUrl, { scroll: false })
     }, [pathname, router, searchParams])
 
-    const fetchCardDetails = useCallback(async () => {
-        if (!cardId) return
-
-        // Cancel previous request if exists
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
+    // Refresh handler for child components
+    const handleRefresh = useCallback(() => {
+        if (cardId) {
+            refreshCard(cardId)
         }
-
-        abortControllerRef.current = new AbortController()
-
-        setLoading(true)
-        try {
-            const supabase = createClient()
-
-            // Try full query with sub_items first (requires migration 010)
-            let { data, error } = await supabase
-                .from('cards')
-                .select(`
-                    *,
-                    list:lists(title),
-                    labels:card_labels(label:labels(*)),
-                    members:card_members(user:profiles(*)),
-                    checklists(*, items:checklist_items(*, completions:user_item_completions(*, user:profiles(*)), sub_items:checklist_sub_items(*, completions:user_subitem_completions(*, user:profiles(*))))),
-                    comments(*, user:profiles(*)),
-                    attachments(*)
-                `)
-                .eq('id', cardId)
-                .single()
-
-            // If query failed (likely missing sub_items table), try simpler query
-            if (error && error.message?.includes('sub_items')) {
-                console.warn('Sub-items table not found, using fallback query')
-                const fallback = await supabase
-                    .from('cards')
-                    .select(`
-                        *,
-                        list:lists(title),
-                        labels:card_labels(label:labels(*)),
-                        members:card_members(user:profiles(*)),
-                        checklists(*, items:checklist_items(*, completions:user_item_completions(*, user:profiles(*)))),
-                        comments(*, user:profiles(*)),
-                        attachments(*)
-                    `)
-                    .eq('id', cardId)
-                    .single()
-                data = fallback.data
-                error = fallback.error
-            }
-
-            if (error) {
-                console.error('Card fetch error:', error)
-                if (error.code !== 'PGRST116') {
-                    toast.error('Failed to load card')
-                }
-                handleClose()
-                return
-            }
-
-            if (data) {
-                const cardData = data as unknown as CardWithDetails
-                setCard(cardData)
-                setTitle(cardData.title || '')
-                setDescription(cardData.description || '')
-            }
-        } catch (err: any) {
-            // Don't show error if it's just an abort
-            if (err?.name !== 'AbortError') {
-                console.error('Error:', err)
-                toast.error('Failed to load card details')
-            }
-            handleClose()
-        } finally {
-            setLoading(false)
-        }
-    }, [cardId, handleClose])
-
-    useEffect(() => {
-        if (mounted && cardId) {
-            fetchCardDetails()
-        } else if (!cardId) {
-            setCard(null)
-        }
-    }, [cardId, fetchCardDetails, mounted])
+        onRefresh?.()
+    }, [cardId, refreshCard, onRefresh])
 
     const handleTitleUpdate = async () => {
         if (!card || !title.trim() || title === card.title) {
             setIsEditingTitle(false)
             return
         }
-        const result = await updateCard(card.id, { title: title.trim() })
-        if (result.error) {
+        
+        const result = await updateCard.mutateAsync({ 
+            cardId: card.id, 
+            updates: { title: title.trim() } 
+        })
+        
+        if (result?.error) {
             toast.error(result.error)
             setTitle(card.title)
         }
@@ -169,41 +111,44 @@ export function CardModal({ boardLabels, boardMembers, onRefresh }: CardModalPro
 
     const handleDescriptionSave = async () => {
         if (!card) return
-        const result = await updateCard(card.id, { description })
-        if (result.error) {
+        
+        const result = await updateCard.mutateAsync({ 
+            cardId: card.id, 
+            updates: { description } 
+        })
+        
+        if (result?.error) {
             toast.error(result.error)
         } else {
             setIsEditingDescription(false)
             toast.success('Saved')
-            fetchCardDetails()
         }
     }
 
     const handleAddChecklist = async () => {
         if (!card) return
-        const checklistTitle = prompt('Checklist title', 'Checklist')
-        if (!checklistTitle) return
 
-        const result = await createChecklist(card.id, checklistTitle)
-        if (result.error) {
+        const result = await createChecklist.mutateAsync({ 
+            cardId: card.id, 
+            title: 'Checklist'  // Default name, can be edited inline
+        })
+        
+        if (result?.error) {
             toast.error(result.error)
-        } else {
-            toast.success('Checklist added')
-            fetchCardDetails()
         }
+        // No success toast - the checklist appearing is feedback enough
     }
 
     const handleDelete = async () => {
         if (!card) return
-        if (confirm('Delete this card?')) {
-            const result = await deleteCard(card.id)
-            if (result.error) {
-                toast.error(result.error)
-            } else {
-                handleClose()
-                toast.success('Card deleted')
-                onRefresh?.()
-            }
+        const result = await deleteCard.mutateAsync(card.id)
+        
+        if (result?.error) {
+            toast.error(result.error)
+        } else {
+            handleClose()
+            toast.success('Card deleted')
+            onRefresh?.()
         }
     }
 
@@ -212,13 +157,20 @@ export function CardModal({ boardLabels, boardMembers, onRefresh }: CardModalPro
     if (!cardId) return null
 
     return (
-        <Dialog open={!!cardId} onOpenChange={(open) => !open && handleClose()}>
-            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <Dialog open={!!cardId && !isClosing} onOpenChange={(open) => !open && handleClose()}>
+            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogTitle className="sr-only">Card: {card?.title}</DialogTitle>
 
-                {loading && !card ? (
+                {isLoading && !card ? (
                     <div className="py-12 flex items-center justify-center">
                         <div className="animate-spin rounded-full h-6 w-6 border-2 border-blue-600 border-t-transparent" />
+                    </div>
+                ) : error ? (
+                    <div className="py-12 text-center">
+                        <p className="text-red-500 mb-2">Failed to load card</p>
+                        <Button variant="outline" size="sm" onClick={() => refetch()}>
+                            Try again
+                        </Button>
                     </div>
                 ) : card ? (
                     <div className="space-y-4">
@@ -327,7 +279,9 @@ export function CardModal({ boardLabels, boardMembers, onRefresh }: CardModalPro
                                                 placeholder="Add description..."
                                             />
                                             <div className="flex gap-2">
-                                                <Button size="sm" onClick={handleDescriptionSave}>Save</Button>
+                                                <Button size="sm" onClick={handleDescriptionSave} disabled={updateCard.isPending}>
+                                                    {updateCard.isPending ? 'Saving...' : 'Save'}
+                                                </Button>
                                                 <Button variant="ghost" size="sm" onClick={() => {
                                                     setDescription(card.description || '')
                                                     setIsEditingDescription(false)
@@ -359,7 +313,7 @@ export function CardModal({ boardLabels, boardMembers, onRefresh }: CardModalPro
                                             <Checklist
                                                 key={checklist.id}
                                                 checklist={checklist}
-                                                onUpdate={fetchCardDetails}
+                                                onUpdate={handleRefresh}
                                             />
                                         ))}
                                     </div>
@@ -370,56 +324,79 @@ export function CardModal({ boardLabels, boardMembers, onRefresh }: CardModalPro
                                     cardId={card.id}
                                     attachments={card.attachments || []}
                                     currentCoverUrl={card.cover_image_url}
-                                    onUpdate={fetchCardDetails}
+                                    onUpdate={handleRefresh}
                                 />
 
                                 {/* Comments */}
                                 <Comments
                                     cardId={card.id}
                                     comments={card.comments || []}
-                                    onUpdate={fetchCardDetails}
+                                    onUpdate={handleRefresh}
                                 />
                             </div>
 
                             {/* Sidebar */}
-                            <div className="space-y-3">
-                                <p className="text-xs text-muted-foreground">Add to card</p>
-                                <div className="flex flex-col gap-1">
-                                    <MemberPicker
-                                        cardId={card.id}
-                                        boardMembers={boardMembers}
-                                        selectedMemberIds={card.members?.map((m: any) => m.user.id) || []}
-                                        onUpdate={fetchCardDetails}
-                                    />
-                                    <LabelPicker
-                                        cardId={card.id}
-                                        boardLabels={boardLabels}
-                                        selectedLabelIds={(card.labels as any)?.map((l: any) => l.label.id) || []}
-                                        onUpdate={fetchCardDetails}
-                                    />
-                                    <Button variant="secondary" size="sm" onClick={handleAddChecklist} className="justify-start text-xs">
-                                        <CheckSquare className="h-3 w-3 mr-2" /> Checklist
-                                    </Button>
-                                    <DueDatePicker
-                                        cardId={card.id}
-                                        dueDate={card.due_date}
-                                        onUpdate={fetchCardDetails}
-                                    />
+                            <div className="space-y-4">
+                                <div>
+                                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Add to card</p>
+                                    <div className="flex flex-col gap-1">
+                                        <MemberPicker
+                                            cardId={card.id}
+                                            boardMembers={boardMembers}
+                                            selectedMemberIds={card.members?.map((m: any) => m.user.id) || []}
+                                            onUpdate={handleRefresh}
+                                        />
+                                        <LabelPicker
+                                            cardId={card.id}
+                                            boardId={boardId || ''}
+                                            boardLabels={boardLabels}
+                                            selectedLabelIds={(card.labels as any)?.map((l: any) => l.label.id) || []}
+                                            onUpdate={handleRefresh}
+                                            onLabelsChange={onRefresh}
+                                        />
+                                        <Button 
+                                            variant="secondary" 
+                                            size="sm" 
+                                            onClick={handleAddChecklist} 
+                                            className="justify-start text-xs h-8 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                            disabled={createChecklist.isPending}
+                                        >
+                                            <CheckSquare className="h-3.5 w-3.5 mr-2" /> Checklist
+                                        </Button>
+                                        <DueDatePicker
+                                            cardId={card.id}
+                                            dueDate={card.due_date}
+                                            onUpdate={handleRefresh}
+                                        />
+                                    </div>
                                 </div>
 
                                 <p className="text-xs text-muted-foreground pt-2">Actions</p>
                                 <Button
-                                    variant="destructive"
+                                    variant="ghost"
                                     size="sm"
-                                    onClick={handleDelete}
-                                    className="justify-start text-xs w-full"
+                                    onClick={() => setShowDeleteConfirm(true)}
+                                    className="justify-start text-xs w-full text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50"
+                                    disabled={deleteCard.isPending}
                                 >
-                                    <Trash2 className="h-3 w-3 mr-2" /> Delete
+                                    <Trash2 className="h-3 w-3 mr-2" /> 
+                                    Delete card
                                 </Button>
                             </div>
                         </div>
                     </div>
                 ) : null}
+
+                <ConfirmDialog
+                    open={showDeleteConfirm}
+                    onOpenChange={setShowDeleteConfirm}
+                    title="Delete card?"
+                    description="This will permanently delete this card and all its contents. This action cannot be undone."
+                    confirmText="Delete"
+                    variant="destructive"
+                    onConfirm={handleDelete}
+                    loading={deleteCard.isPending}
+                />
             </DialogContent>
         </Dialog>
     )

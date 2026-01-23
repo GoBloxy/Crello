@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { ProfileForm } from '@/components/profile/ProfileForm'
-import { User, Shield, Bell } from 'lucide-react'
+import { User, Shield, Bell, ChevronRight } from 'lucide-react'
 
 export default async function ProfilePage() {
     const supabase = await createClient() as any
@@ -22,50 +22,52 @@ export default async function ProfilePage() {
     }
 
     return (
-        <div className="container mx-auto px-4 py-12">
-            <div className="max-w-4xl mx-auto">
-                <div className="mb-10">
-                    <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Account Settings</h1>
-                    <p className="text-slate-500 dark:text-slate-400">
-                        Manage your profile information and account preferences.
-                    </p>
-                </div>
+        <div className="max-w-4xl mx-auto px-4 py-8">
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Settings</h1>
+            </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-                    {/* Sidebar Nav */}
-                    <aside className="lg:col-span-1 space-y-1">
-                        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-4 lg:pb-0">
-                            {[
-                                { name: 'Profile', icon: User, active: true },
-                                { name: 'Security', icon: Shield, active: false },
-                                { name: 'Notifications', icon: Bell, active: false },
-                            ].map((item) => (
-                                <button
-                                    key={item.name}
-                                    disabled={!item.active}
-                                    className={`
-                                        flex items-center gap-3 px-4 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap
-                                        ${item.active
-                                            ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200'
-                                            : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800 cursor-not-allowed opacity-50'}
-                                    `}
-                                >
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                {/* Sidebar Nav */}
+                <aside className="lg:col-span-1">
+                    <nav className="flex lg:flex-col gap-0.5 overflow-x-auto pb-4 lg:pb-0">
+                        {[
+                            { name: 'Profile', icon: User, active: true },
+                            { name: 'Security', icon: Shield, active: false },
+                            { name: 'Notifications', icon: Bell, active: false },
+                        ].map((item) => (
+                            <button
+                                key={item.name}
+                                disabled={!item.active}
+                                className={`
+                                    flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap w-full
+                                    ${item.active
+                                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 disabled:cursor-not-allowed'}
+                                `}
+                            >
+                                <span className="flex items-center gap-2">
                                     <item.icon className="h-4 w-4" />
                                     {item.name}
-                                </button>
-                            ))}
-                        </nav>
-                    </aside>
+                                </span>
+                                {item.active && <ChevronRight className="h-4 w-4 lg:hidden" />}
+                            </button>
+                        ))}
+                    </nav>
+                </aside>
 
-                    {/* Main Content */}
-                    <main className="lg:col-span-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 shadow-sm">
-                        <div className="mb-8">
-                            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Public Profile</h2>
-                            <p className="text-sm text-slate-500 mt-1">This information will be displayed to other members in boards.</p>
+                {/* Main Content */}
+                <main className="lg:col-span-3">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Profile Information</h2>
+                            <p className="text-sm text-slate-500 mt-0.5">Update your personal details and profile picture.</p>
                         </div>
-                        <ProfileForm profile={profile} />
-                    </main>
-                </div>
+                        <div className="p-6">
+                            <ProfileForm profile={profile} />
+                        </div>
+                    </div>
+                </main>
             </div>
         </div>
     )

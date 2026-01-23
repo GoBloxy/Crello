@@ -207,6 +207,62 @@ export async function removeLabelFromCard(cardId: string, labelId: string) {
     return { success: true }
 }
 
+export async function createLabel(boardId: string, name: string, color: string) {
+    const supabase = await createClient() as any
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { data, error } = await supabase
+        .from('labels')
+        .insert({ board_id: boardId, name, color })
+        .select()
+        .single()
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { data }
+}
+
+export async function updateLabel(labelId: string, updates: { name?: string; color?: string }) {
+    const supabase = await createClient() as any
+
+    const { error } = await supabase
+        .from('labels')
+        .update(updates)
+        .eq('id', labelId)
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { success: true }
+}
+
+export async function deleteLabel(labelId: string) {
+    const supabase = await createClient() as any
+
+    // First delete all card_labels associations
+    await supabase
+        .from('card_labels')
+        .delete()
+        .eq('label_id', labelId)
+
+    // Then delete the label itself
+    const { error } = await supabase
+        .from('labels')
+        .delete()
+        .eq('id', labelId)
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { success: true }
+}
+
 // Member actions
 export async function addMemberToCard(cardId: string, userId: string) {
     const supabase = await createClient() as any
@@ -270,6 +326,21 @@ export async function deleteChecklist(checklistId: string) {
     const { error } = await supabase
         .from('checklists')
         .delete()
+        .eq('id', checklistId)
+
+    if (error) {
+        return { error: error.message }
+    }
+
+    return { success: true }
+}
+
+export async function updateChecklist(checklistId: string, updates: { title?: string }) {
+    const supabase = await createClient() as any
+
+    const { error } = await supabase
+        .from('checklists')
+        .update(updates)
         .eq('id', checklistId)
 
     if (error) {

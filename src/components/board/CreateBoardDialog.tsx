@@ -69,8 +69,8 @@ export function CreateBoardDialog({ isCard = false, variant = 'default' }: Creat
     let triggerButton
     if (variant === 'card' || isCard) {
         triggerButton = (
-            <div className="h-24 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center cursor-pointer hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">
-                <span className="text-slate-600 dark:text-slate-300 font-medium">
+            <div className="h-24 rounded-md bg-slate-200/80 dark:bg-slate-700/50 flex items-center justify-center cursor-pointer hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">
+                <span className="text-slate-600 dark:text-slate-300 text-sm">
                     Create new board
                 </span>
             </div>
@@ -79,16 +79,16 @@ export function CreateBoardDialog({ isCard = false, variant = 'default' }: Creat
         triggerButton = (
             <Button
                 size="sm"
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="h-8 bg-blue-600 hover:bg-blue-700 text-white gap-1"
             >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1">Create</span>
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Create</span>
             </Button>
         )
     } else {
         triggerButton = (
-            <Button>
-                <Plus className="h-4 w-4 mr-2" />
+            <Button size="sm">
+                <Plus className="h-4 w-4 mr-1" />
                 Create board
             </Button>
         )
