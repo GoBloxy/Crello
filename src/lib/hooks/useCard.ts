@@ -37,47 +37,19 @@ async function fetchCard(cardId: string): Promise<CardWithDetails | null> {
         throw new Error('Card not found')
     }
 
-    // Try to enhance with sub_items if the table exists
+    // Initialize sub_items as empty arrays for all items (prevents undefined errors)
     if (data) {
-        try {
-            const dataWithSubItems = data as any
-            if (dataWithSubItems.checklists) {
-                // Get all item IDs from checklists
-                const itemIds = dataWithSubItems.checklists
-                    .flatMap((c: any) => c.items || [])
-                    .map((i: any) => i.id)
-
-                if (itemIds.length > 0) {
-                    const { data: subItemsData } = await supabase
-                        .from('checklist_sub_items')
-                        .select('*, completions:user_subitem_completions(*, user:profiles(*))')
-                        .in('parent_item_id', itemIds)
-
-                    if (subItemsData) {
-                        for (const checklist of dataWithSubItems.checklists) {
-                            if (checklist.items) {
-                                for (const item of checklist.items) {
-                                    item.sub_items = subItemsData.filter((si: any) => si.parent_item_id === item.id) || []
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // No items, so no sub-items
-                    for (const checklist of dataWithSubItems.checklists) {
-                        if (checklist.items) {
-                            for (const item of checklist.items) {
-                                item.sub_items = []
-                            }
-                        }
+        const dataWithSubItems = data as any
+        if (dataWithSubItems.checklists) {
+            for (const checklist of dataWithSubItems.checklists) {
+                if (checklist.items) {
+                    for (const item of checklist.items) {
+                        item.sub_items = []
                     }
                 }
-                data = dataWithSubItems
             }
-        } catch (err) {
-            // Sub-items table doesn't exist or query failed, that's fine
-            console.log('Sub-items not available:', err)
         }
+        data = dataWithSubItems
     }
 
     return data as unknown as CardWithDetails
