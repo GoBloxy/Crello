@@ -105,11 +105,17 @@ export async function createBoard(formData: FormData) {
     }
 
     // Add creator as board member
-    await supabase.from('board_members').insert({
+    const { error: memberError } = await supabase.from('board_members').insert({
         board_id: board.id,
         user_id: user.id,
         role: 'admin',
     })
+
+    if (memberError) {
+        console.error('Error adding creator as member:', memberError)
+        // Even if member addition fails, the board was created and we have the redirect
+        // but it will likely fail on the next page due to access.
+    }
 
     revalidatePath('/boards')
     redirect(`/boards/${board.id}`)

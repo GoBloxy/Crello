@@ -23,24 +23,17 @@ async function fetchBoard(boardId: string): Promise<BoardWithLists | null> {
             *,
             lists(
                 *,
-                cards(
-                    *,
-                    labels:card_labels(label:labels(*)),
-                    members:card_members(user:profiles(*)),
-                    checklists(id, title),
-                    comments(count),
-                    attachments(count)
-                )
+                cards(*)
             ),
             labels(*),
-            members:board_members(*, user:profiles(*))
+            members:board_members(*)
         `)
         .eq('id', boardId)
         .single()
 
     if (boardError) {
         console.error('Board fetch error:', boardError)
-        throw new Error('Board not found')
+        throw new Error(boardError.message || 'Board not found')
     }
 
     // Sort lists and cards by position, filter archived
