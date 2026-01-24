@@ -12,22 +12,21 @@ export default function BoardPage() {
     const params = useParams()
     const boardId = params?.boardId as string
 
-    // Use React Query for data fetching - handles caching, loading, errors automatically
+    // Use React Query for data fetching
     const { data: board, isLoading, error, refetch } = useBoard(boardId)
     const { invalidateBoard } = useBoardRefresh()
 
-    // Refresh function for child components - now uses React Query invalidation
     const refreshBoard = () => {
-        invalidateBoard(boardId)
+        if (boardId) invalidateBoard(boardId)
     }
 
     // Loading state
     if (isLoading) {
         return (
-            <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-gradient-to-br from-blue-600 to-blue-800">
+            <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-slate-900">
                 <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-4 border-white border-t-transparent mx-auto mb-4" />
-                    <p className="text-white/80">Loading board...</p>
+                    <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent mx-auto mb-4" />
+                    <p className="text-purple-400">Loading subject...</p>
                 </div>
             </div>
         )
@@ -36,22 +35,24 @@ export default function BoardPage() {
     // Error state
     if (error || !board) {
         return (
-            <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-gradient-to-br from-red-600 to-red-800">
+            <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-slate-900">
                 <div className="text-center text-white max-w-md px-4">
-                    <h1 className="text-2xl font-bold mb-2">Access Denied or Board Missing</h1>
-                    <div className="bg-black/20 p-4 rounded-lg mb-6 text-sm text-left">
-                        <p className="font-mono break-all">{error ? (error as any).message : 'Board not found'}</p>
+                    <h1 className="text-2xl font-bold mb-2 text-red-500">Subject Unavailable</h1>
+                    <div className="bg-red-900/20 border border-red-500/30 p-4 rounded-lg mb-6 text-sm text-left">
+                        <p className="font-mono break-all text-red-200">
+                            {error ? (error as any).message : 'Access denied or subject not found.'}
+                        </p>
                     </div>
                     <div className="flex gap-2 justify-center">
                         <button
                             onClick={() => refetch()}
-                            className="px-4 py-2 bg-white text-red-600 rounded-md font-medium hover:bg-white/90 transition-colors"
+                            className="px-4 py-2 bg-purple-600 text-white rounded-md font-medium hover:bg-purple-700 transition-colors"
                         >
                             Retry Loading
                         </button>
                         <a
                             href="/boards"
-                            className="px-4 py-2 bg-red-700 text-white rounded-md font-medium hover:bg-red-800 transition-colors"
+                            className="px-4 py-2 bg-slate-800 text-slate-300 rounded-md font-medium hover:bg-slate-700 transition-colors border border-slate-700"
                         >
                             Back to Subjects
                         </a>
