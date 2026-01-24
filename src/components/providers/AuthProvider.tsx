@@ -26,45 +26,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const supabase = createClient()
 
     useEffect(() => {
-        const getUser = async () => {
-            const { data: { user } } = await supabase.auth.getUser()
-            setUser(user)
+        const initializeAuth = async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession()
+                const currentUser = session?.user ?? null
+                setUser(currentUser)
 
-            if (user) {
-                const { data: profile } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .eq('id', user.id)
-                    .single()
-                setProfile(profile)
+                if (currentUser) {
+                    const { data: profileData } = await supabase
+                        .from('profiles')
+                        .select('*')
+                        .eq('id', currentUser.id)
+                        .single()
+                    setProfile(profileData)
+                }
+            } catch (err) {
+                console.error('Auth initialization error:', err)
+            } finally {
+                setLoading(false)
             }
-
-            setLoading(false)
         }
 
-        getUser()
+        initializeAuth()
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             async (event, session) => {
-                setUser(session?.user ?? null)
+                const currentUser = session?.user ?? null
+                setUser(currentUser)
 
-                if (session?.user) {
-                    const { data: profile } = await supabase
+                if (currentUser) {
+                    const { data: profileData } = await supabase
                         .from('profiles')
                         .select('*')
-                        .eq('id', session.user.id)
+                        .eq('id', currentUser.id)
                         .single()
-                    setProfile(profile)
+                    setProfile(profileData)
                 } else {
                     setProfile(null)
                 }
-
                 setLoading(false)
             }
         )
 
         return () => subscription.unsubscribe()
-    }, [supabase])
+    }, [])
 
     const signOut = async () => {
         await supabase.auth.signOut()
