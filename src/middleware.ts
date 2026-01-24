@@ -36,12 +36,14 @@ export async function middleware(request: NextRequest) {
     } = await supabase.auth.getUser()
 
     // Protected routes - redirect to login if not authenticated
+    // We relax this check to prevent redirect loops. valid session check will happen on client side.
     if (
         !user &&
         !request.nextUrl.pathname.startsWith('/login') &&
         !request.nextUrl.pathname.startsWith('/signup') &&
         !request.nextUrl.pathname.startsWith('/auth') &&
         !request.nextUrl.pathname.startsWith('/invite') &&
+        !request.nextUrl.pathname.startsWith('/boards') && // Allow boards to load, client will handle auth
         request.nextUrl.pathname !== '/'
     ) {
         return NextResponse.redirect(new URL('/login', request.url))

@@ -42,18 +42,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setUser(currentUser)
 
                 if (currentUser) {
-                    try {
-                        const { data: profileData, error: profileError } = await supabase
-                            .from('profiles')
-                            .select('*')
-                            .eq('id', currentUser.id)
-                            .single()
-
-                        if (!profileError && isMounted) {
-                            setProfile(profileData)
-                        }
-                    } catch (pErr) {
-                        console.error('Profile fetch internal error:', pErr)
+                    // Start profile fetch in background
+                    supabase
+                        .from('profiles')
+                        .select('*')
+                        .eq('id', currentUser.id)
+                        .single()
+                        .then(({ data, error }) => {
+                            if (!error && isMounted) setProfile(data)
+                        })
+                } else {
+                    // No session found, ensure we are clean
+                    if (isMounted) {
+                        setUser(null)
+                        setProfile(null)
                     }
                 }
             } catch (err: any) {
