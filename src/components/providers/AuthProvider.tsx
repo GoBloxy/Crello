@@ -19,31 +19,47 @@ const AuthContext = createContext<AuthContextType>({
     signOut: async () => { },
 })
 
+const supabase = createClient()
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null)
     const [profile, setProfile] = useState<Profile | null>(null)
     const [loading, setLoading] = useState(true)
-    const supabase = createClient()
 
     useEffect(() => {
-        const initializeAuth = async () => {
+        let isMounted = true
+
+        const initializeAuth = async (retries = 3) => {
             try {
-                const { data: { session } } = await supabase.auth.getSession()
+                // Use getSession instead of getUser for initial check as it's faster and less likely to abort
+                const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+
+                if (sessionError) throw sessionError
+
+                if (!isMounted) return
+
                 const currentUser = session?.user ?? null
                 setUser(currentUser)
 
                 if (currentUser) {
-                    const { data: profileData } = await supabase
+                    const { data: profileData, error: profileError } = await supabase
                         .from('profiles')
                         .select('*')
                         .eq('id', currentUser.id)
                         .single()
-                    setProfile(profileData)
+
+                    if (profileError) console.error('Profile fetch error:', profileError)
+                    if (isMounted) setProfile(profileData)
                 }
-            } catch (err) {
+            } catch (err: any) {
                 console.error('Auth initialization error:', err)
+                // If it's an AbortError and we have retries left, try again after a short delay
+                if (err.name === 'AbortError' && retries > 0 && isMounted) {
+                    setTimeout(() => initializeAuth(retries - 1), 500)
+                    return
+                }
             } finally {
-                setLoading(false)
+                if (isMounted) setLoading(false)
             }
         }
 
@@ -52,6 +68,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             async (event, session) => {
                 const currentUser = session?.user ?? null
+                if (!isMounted) return
+
                 setUser(currentUser)
 
                 if (currentUser) {
@@ -60,15 +78,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         .select('*')
                         .eq('id', currentUser.id)
                         .single()
-                    setProfile(profileData)
+                    if (isMounted) setProfile(profileData)
                 } else {
-                    setProfile(null)
+                    if (isMounted) setProfile(null)
                 }
-                setLoading(false)
+                if (isMounted) setLoading(false)
             }
         )
 
-        return () => subscription.unsubscribe()
+        return () => {
+            isMounted = false
+            subscription.unsubscribe()
+        }
     }, [])
 
     const signOut = async () => {

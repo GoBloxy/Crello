@@ -13,48 +13,63 @@ export const boardKeys = {
     detail: (id: string) => [...boardKeys.details(), id] as const,
 }
 
+const supabase = createClient()
+
 // Fetch function for board data
-async function fetchBoard(boardId: string): Promise<BoardWithLists | null> {
-    const supabase = createClient()
-
-    const { data: boardData, error: boardError } = await supabase
-        .from('boards')
-        .select(`
-            *,
-            lists(
+async function fetchBoard(boardId: string, retries = 3): Promise<BoardWithLists | null> {
+    try {
+        const { data: boardData, error: boardError } = await supabase
+            .from('boards')
+            .select(`
                 *,
-                cards(*)
-            ),
-            labels(*),
-            members:board_members(*)
-        `)
-        .eq('id', boardId)
-        .single()
+                lists(
+                    *,
+                    cards(*)
+                ),
+                labels(*),
+                members:board_members(*)
+            `)
+            .eq('id', boardId)
+            .single()
 
-    if (boardError) {
-        console.error('Board fetch error:', boardError)
-        throw new Error(boardError.message || 'Board not found')
+        if (boardError) {
+            // Check for abort error
+            if (boardError.message?.includes('aborted') || boardError.code === 'ABORT' || boardError.name === 'AbortError') {
+                if (retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, 500))
+                    return fetchBoard(boardId, retries - 1)
+                }
+            }
+            console.error('Board fetch error:', boardError)
+            throw new Error(boardError.message || 'Board not found')
+        }
+
+        if (!boardData) {
+            throw new Error('This subject could not be found.')
+        }
+
+        // Sort lists and cards by position, filter archived
+        const data = boardData as any
+        if (data?.lists) {
+            data.lists = data.lists
+                .filter((l: any) => !l.archived)
+                .sort((a: any, b: any) => a.position - b.position)
+                .map((list: any) => ({
+                    ...list,
+                    cards: (list.cards || [])
+                        .filter((c: any) => !c.archived)
+                        .sort((a: any, b: any) => a.position - b.position)
+                }))
+        }
+
+        return data as BoardWithLists
+    } catch (err: any) {
+        if (err.name === 'AbortError' && retries > 0) {
+            await new Promise(resolve => setTimeout(resolve, 500))
+            return fetchBoard(boardId, retries - 1)
+        }
+        throw err
     }
-
-    if (!boardData) {
-        throw new Error('This subject could not be found.')
-    }
-
-    // Sort lists and cards by position, filter archived
-    const data = boardData as any
-    if (data?.lists) {
-        data.lists = data.lists
-            .filter((l: any) => !l.archived)
-            .sort((a: any, b: any) => a.position - b.position)
-            .map((list: any) => ({
-                ...list,
-                cards: (list.cards || [])
-                    .filter((c: any) => !c.archived)
-                    .sort((a: any, b: any) => a.position - b.position)
-            }))
-    }
-
-    return data as BoardWithLists
 }
 
 /**
