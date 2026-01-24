@@ -41,11 +41,10 @@ export async function middleware(request: NextRequest) {
         !request.nextUrl.pathname.startsWith('/login') &&
         !request.nextUrl.pathname.startsWith('/signup') &&
         !request.nextUrl.pathname.startsWith('/auth') &&
+        !request.nextUrl.pathname.startsWith('/invite') &&
         request.nextUrl.pathname !== '/'
     ) {
-        const url = request.nextUrl.clone()
-        url.pathname = '/login'
-        return NextResponse.redirect(url)
+        return NextResponse.redirect(new URL('/login', request.url))
     }
 
     // Redirect authenticated users away from auth pages
@@ -54,9 +53,7 @@ export async function middleware(request: NextRequest) {
         (request.nextUrl.pathname.startsWith('/login') ||
             request.nextUrl.pathname.startsWith('/signup'))
     ) {
-        const url = request.nextUrl.clone()
-        url.pathname = '/boards'
-        return NextResponse.redirect(url)
+        return NextResponse.redirect(new URL('/boards', request.url))
     }
 
     return supabaseResponse
