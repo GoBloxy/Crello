@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const initializeAuth = async (retries = 3) => {
             try {
-                // Use getSession instead of getUser for initial check as it's faster and less likely to abort
+                // Use getSession for initial check
                 const { data: { session }, error: sessionError } = await supabase.auth.getSession()
 
                 if (sessionError) throw sessionError
@@ -42,19 +42,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setUser(currentUser)
 
                 if (currentUser) {
-                    const { data: profileData, error: profileError } = await supabase
-                        .from('profiles')
-                        .select('*')
-                        .eq('id', currentUser.id)
-                        .single()
+                    try {
+                        const { data: profileData, error: profileError } = await supabase
+                            .from('profiles')
+                            .select('*')
+                            .eq('id', currentUser.id)
+                            .single()
 
-                    if (profileError) console.error('Profile fetch error:', profileError)
-                    if (isMounted) setProfile(profileData)
+                        if (!profileError && isMounted) {
+                            setProfile(profileData)
+                        }
+                    } catch (pErr) {
+                        console.error('Profile fetch internal error:', pErr)
+                    }
                 }
             } catch (err: any) {
                 console.error('Auth initialization error:', err)
-                // If it's an AbortError and we have retries left, try again after a short delay
-                if (err.name === 'AbortError' && retries > 0 && isMounted) {
+                // If it's an AbortError and we have retries left, try again after a delay
+                const shouldRetry = err.name === 'AbortError' || err.message?.includes('abort')
+                if (shouldRetry && retries > 0 && isMounted) {
                     setTimeout(() => initializeAuth(retries - 1), 500)
                     return
                 }

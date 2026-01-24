@@ -6,27 +6,34 @@ import { Board } from '@/components/board/Board'
 import { CardModal } from '@/components/board/CardModal'
 import { BoardProvider } from '@/components/providers/BoardProvider'
 import { useBoard, useBoardRefresh } from '@/lib/hooks'
+import { useAuth } from '@/components/providers'
 
 // Completely client-side board page using React Query
 export default function BoardPage() {
     const params = useParams()
     const boardId = params?.boardId as string
+    const { loading: authLoading } = useAuth()
 
-    // Use React Query for data fetching
-    const { data: board, isLoading, error, refetch } = useBoard(boardId)
+    // Use React Query for data fetching - only enable when auth is loaded
+    const { data: board, isLoading, error, refetch } = useBoard(
+        boardId && !authLoading ? boardId : undefined
+    )
     const { invalidateBoard } = useBoardRefresh()
 
+    // Refresh function for child components
     const refreshBoard = () => {
         if (boardId) invalidateBoard(boardId)
     }
 
     // Loading state
-    if (isLoading) {
+    if (isLoading || authLoading) {
         return (
             <div className="h-[calc(100vh-56px)] flex items-center justify-center bg-slate-900">
                 <div className="text-center">
                     <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent mx-auto mb-4" />
-                    <p className="text-purple-400">Loading subject...</p>
+                    <p className="text-purple-400">
+                        {authLoading ? 'Verifying access...' : 'Loading subject...'}
+                    </p>
                 </div>
             </div>
         )
