@@ -3,6 +3,9 @@ import { redirect } from 'next/navigation'
 import { ProfileForm } from '@/components/profile/ProfileForm'
 import { User, Shield, Bell, ChevronRight } from 'lucide-react'
 
+// Force dynamic rendering - this page uses auth/cookies
+export const dynamic = 'force-dynamic'
+
 export default async function ProfilePage() {
     const supabase = await createClient() as any
     const { data: { user } } = await supabase.auth.getUser()

@@ -3,6 +3,9 @@ import { BoardCard } from '@/components/board/BoardCard'
 import { CreateBoardDialog } from '@/components/board/CreateBoardDialog'
 import { Star, Clock, GraduationCap, BookOpen } from 'lucide-react'
 
+// Force dynamic rendering - this page uses auth/cookies
+export const dynamic = 'force-dynamic'
+
 export default async function BoardsPage() {
     let boards: any[] | null = null
     let errorMsg: string | null = null
